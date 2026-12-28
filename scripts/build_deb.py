@@ -14,6 +14,10 @@ LAUNCHER = f"""#!{PREFIX}/bin/sh
 exec python -m termux_mcp "$@"
 """
 
+AGENT_LAUNCHER = f"""#!{PREFIX}/bin/sh
+exec python -m termux_mcp.agent "$@"
+"""
+
 POSTINST = f"""#!{PREFIX}/bin/sh
 [ "$1" = "configure" ] || exit 0
 SITE="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)"
@@ -90,6 +94,7 @@ def make_data_tar():
     total = 0
     with tarfile.open(fileobj=buf, mode="w") as tar:
         add_bytes(tar, "./usr/bin/termux-mcp", LAUNCHER.encode(), 0o755)
+        add_bytes(tar, "./usr/bin/termux-agent", AGENT_LAUNCHER.encode(), 0o755)
         for path in source_files():
             rel = path.relative_to(ROOT / "termux_mcp").as_posix()
             data = path.read_bytes()
@@ -175,6 +180,7 @@ def main() -> None:
     print(f"  modules shipped: {n} files, {total} bytes")
     print(f"  installs to    : {LIBDIR}")
     print(f"  launcher       : {PREFIX}/bin/termux-mcp")
+    print(f"  agent launcher : {PREFIX}/bin/termux-agent")
     print("  regenerated    : Packages, Packages.gz, Release")
 
 
