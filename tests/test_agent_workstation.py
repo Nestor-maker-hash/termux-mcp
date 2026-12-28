@@ -338,6 +338,31 @@ class AgentTests(unittest.TestCase):
         with self.assertRaises(AgentError):
             agent.run("Do something.")
 
+    def test_conversation_history_persists_across_tasks_and_can_be_cleared(self):
+        client = FakeMCPClient()
+        provider = FakeProvider(
+            [
+                ProviderResponse(content="First answer."),
+                ProviderResponse(content="Second answer."),
+                ProviderResponse(content="Fresh conversation."),
+            ]
+        )
+        agent = Agent(client, provider)
+        agent.connect()
+
+        self.assertEqual(agent.run("First task."), "First answer.")
+        self.assertEqual(agent.run("Follow-up task."), "Second answer.")
+        second_messages = provider.calls[1]["messages"]
+        self.assertEqual(second_messages[0]["content"], "First task.")
+        self.assertEqual(second_messages[1]["content"], "First answer.")
+        self.assertEqual(second_messages[2]["content"], "Follow-up task.")
+
+        agent.clear_history()
+        self.assertEqual(agent.run("Start over."), "Fresh conversation.")
+        third_messages = provider.calls[2]["messages"]
+        self.assertEqual(len(third_messages), 1)
+        self.assertEqual(third_messages[0]["content"], "Start over.")
+
     def test_total_tool_call_limit_applies_within_one_response(self):
         client = FakeMCPClient()
         provider = FakeProvider(
