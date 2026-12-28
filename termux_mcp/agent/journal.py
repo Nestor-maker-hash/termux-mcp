@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 class WorkJournal:
