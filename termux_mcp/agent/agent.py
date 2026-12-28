@@ -268,8 +268,9 @@ class Agent:
             )
 
         sensitive_names = {
-            ".ssh", ".aws", ".gnupg", ".config", "secrets",
-            "id_rsa", "id_ed25519", "credentials.json", "service-account.json",
+            ".git", ".ssh", ".aws", ".gnupg", ".config", ".kube", ".docker",
+            ".gcloud", ".vercel", ".npmrc", ".pypirc", ".netrc", "secrets",
+            "id_rsa", "id_ecdsa", "id_ed25519", "credentials.json", "service-account.json",
         }
         for key, raw_path in path_values:
             expanded = os.path.expanduser(raw_path)
