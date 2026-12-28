@@ -35,6 +35,9 @@ READ_ONLY_SMART_TOOLS = frozenset({
     "explain_cmd", "fix_lookup", "policy_get", "timeline", "metrics", "cap_list",
 })
 
+WRITE_ENABLED_TOOLS = READ_ONLY_TOOLS | frozenset({"run_digest"})
+WRITE_ENABLED_SMART_TOOLS = READ_ONLY_SMART_TOOLS | frozenset({"file_edit"})
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -185,8 +188,10 @@ def run_agent(
         client,
         provider,
         max_iterations=max_iterations,
-        allowed_tools=None if allow_write else READ_ONLY_TOOLS,
-        allowed_smart_tools=None if allow_write else READ_ONLY_SMART_TOOLS,
+        allowed_tools=WRITE_ENABLED_TOOLS if allow_write else READ_ONLY_TOOLS,
+        allowed_smart_tools=(
+            WRITE_ENABLED_SMART_TOOLS if allow_write else READ_ONLY_SMART_TOOLS
+        ),
         project_root=project_root,
     )
 
