@@ -366,6 +366,23 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_fallback_tool_call_ids_are_unique_across_iterations(self):
+        client = FakeMCPClient()
+        provider = FakeProvider(
+            [
+                ProviderResponse(tool_calls=[ToolCall("echo", {"text": "one"})]),
+                ProviderResponse(tool_calls=[ToolCall("echo", {"text": "two"})]),
+                ProviderResponse(content="Finished."),
+            ]
+        )
+        agent = Agent(client, provider)
+        agent.connect()
+
+        self.assertEqual(agent.run("Run two steps."), "Finished.")
+        first_id = provider.calls[1]["messages"][1]["tool_calls"][0]["id"]
+        second_id = provider.calls[2]["messages"][1]["tool_calls"][0]["id"]
+        self.assertNotEqual(first_id, second_id)
+
     def test_allowed_tools_filters_discovery(self):
         client = FakeMCPClient()
         provider = FakeProvider([ProviderResponse(content="No tools needed.")])
