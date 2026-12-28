@@ -18,6 +18,10 @@ export TERMUX_AGENT_BASE_URL="https://api.groq.com/openai/v1"
 termux-agent "Inspect the current project and report its stack and test commands."
 ```
 
+Run `termux-agent` without a task to enter an interactive session. The agent
+keeps bounded conversation context between prompts; use `/clear` to reset it
+and `/exit` to leave the session.
+
 By default, the CLI starts `termux-native-mcp --stdio`. To connect to an
 already-running HTTP MCP server:
 
