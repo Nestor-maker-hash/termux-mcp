@@ -120,7 +120,7 @@ def create_client(args: argparse.Namespace):
             timeout=args.timeout,
         )
 
-    return MCPClient()
+    return MCPClient(timeout=args.timeout)
 
 
 def run_agent(
@@ -144,7 +144,7 @@ def run_agent(
             timeout=timeout,
         )
         if http
-        else MCPClient()
+        else MCPClient(timeout=timeout)
     )
 
     provider = OpenAICompatibleProvider(
