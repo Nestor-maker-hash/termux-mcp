@@ -325,7 +325,7 @@ class Agent:
             raise AgentError("Commands that access common secret paths are blocked.")
 
         restricted_command = re.compile(
-            r"(?i)\bgit\s+(?:add|commit|push|pull|fetch|merge|rebase|reset|clean|checkout|stash)\b|"
+            r"(?i)\bgit\s+(?:add|am|apply|branch|cherry-pick|clean|commit|config|fetch|init|merge|mv|pull|push|rebase|reset|restore|rm|stash|submodule|switch|tag|worktree|checkout)\b|"
             r"\b(?:vercel\s+(?:deploy|--prod)|firebase\s+deploy|wrangler\s+deploy|"
             r"fly\s+deploy|railway\s+up|docker\s+push|npm\s+publish|pnpm\s+publish|"
             r"yarn\s+publish|twine\s+upload|supabase\s+db\s+push)\b"
