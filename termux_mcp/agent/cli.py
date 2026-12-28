@@ -27,7 +27,7 @@ by the user and preserve recoverability using the server's safety mechanisms.
 
 
 READ_ONLY_TOOLS = frozenset({
-    "ls", "read", "search", "smart", "tool_search", "out_read", "context_pack",
+    "ls", "read", "smart", "tool_search", "out_read", "context_pack",
 })
 
 READ_ONLY_SMART_TOOLS = frozenset({
@@ -96,6 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--project-root",
+        default=os.getcwd(),
+        help="Project directory the agent may inspect (defaults to the current directory).",
+    )
+
+    parser.add_argument(
         "--allow-write",
         action="store_true",
         help="Expose write-capable MCP tools. The server's own safety gates still apply.",
@@ -150,6 +156,7 @@ def run_agent(
     timeout: int = 60,
     system_prompt: Optional[str] = None,
     allow_write: bool = False,
+    project_root: Optional[str] = None,
 ) -> str:
     client = (
         HTTPMCPClient(
@@ -161,7 +168,8 @@ def run_agent(
         else MCPClient(timeout=timeout)
     )
 
-    provider_prompt = DEFAULT_SYSTEM_PROMPT
+    project_root = os.path.realpath(project_root or os.getcwd())
+    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\\nConfigured project root: " + project_root
     if system_prompt:
         provider_prompt += "\nAdditional operator instructions:\n" + system_prompt
 
@@ -179,6 +187,7 @@ def run_agent(
         max_iterations=max_iterations,
         allowed_tools=None if allow_write else READ_ONLY_TOOLS,
         allowed_smart_tools=None if allow_write else READ_ONLY_SMART_TOOLS,
+        project_root=project_root,
     )
 
     try:
@@ -216,6 +225,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             timeout=args.timeout,
             system_prompt=args.system_prompt,
             allow_write=args.allow_write,
+            project_root=args.project_root,
         )
     except (AgentError, ProviderError, RuntimeError, ValueError) as exc:
         print("termux-agent: {}".format(exc), file=sys.stderr)
