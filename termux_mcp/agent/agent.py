@@ -59,6 +59,10 @@ class Agent:
         self.client = client
         self.provider = provider
         self.max_iterations = max_iterations
+        self.allowed_tools = (
+            frozenset(str(name) for name in allowed_tools)
+            if allowed_tools is not None else None
+        )
 
         self._tools: Optional[List[Dict[str, Any]]] = None
         self.last_run_trace: List[Dict[str, Any]] = []
