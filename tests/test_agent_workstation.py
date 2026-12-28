@@ -558,6 +558,10 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agent.run("Profile this project."), "Profile inspected.")
             self.assertEqual(client.tool_calls[0][1]["params"]["path"], root)
 
+    def test_filesystem_root_is_not_an_allowed_project_root(self):
+        with self.assertRaisesRegex(ValueError, "filesystem root"):
+            Agent(FakeMCPClient(), FakeProvider([]), project_root=os.path.sep)
+
     def test_project_root_blocks_reads_outside_project(self):
         class ReadClient(FakeMCPClient):
             def list_tools(self):
