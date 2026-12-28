@@ -1,4 +1,6 @@
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -365,6 +367,75 @@ class AgentTests(unittest.TestCase):
 
         self.assertEqual(len(client.tool_calls), 2)
 
+
+    def test_project_root_blocks_reads_outside_project(self):
+        class ReadClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "read", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = ReadClient()
+            provider = FakeProvider(
+                [ProviderResponse(tool_calls=[ToolCall("read", {"path": "../outside.txt"})])]
+            )
+            agent = Agent(client, provider, allowed_tools=["read"], project_root=root)
+            agent.connect()
+
+            with self.assertRaisesRegex(AgentError, "outside the configured project root"):
+                agent.run("Read outside the project.")
+            self.assertEqual(client.tool_calls, [])
+
+    def test_project_root_blocks_secret_files(self):
+        class ReadClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "read", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = ReadClient()
+            provider = FakeProvider(
+                [ProviderResponse(tool_calls=[ToolCall("read", {"path": ".env"})])]
+            )
+            agent = Agent(client, provider, allowed_tools=["read"], project_root=root)
+            agent.connect()
+
+            with self.assertRaisesRegex(AgentError, "sensitive path"):
+                agent.run("Read the environment file.")
+            self.assertEqual(client.tool_calls, [])
+
+    def test_safe_mode_blocks_content_wide_file_search(self):
+        class SmartClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "smart", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = SmartClient()
+            provider = FakeProvider(
+                [
+                    ProviderResponse(
+                        tool_calls=[
+                            ToolCall(
+                                "smart",
+                                {
+                                    "tool": "file_find",
+                                    "params": {"path": root, "kind": "content", "query": "token"},
+                                },
+                            )
+                        ]
+                    )
+                ]
+            )
+            agent = Agent(
+                client,
+                provider,
+                allowed_tools=["smart"],
+                allowed_smart_tools=["file_find"],
+                project_root=root,
+            )
+            agent.connect()
+
+            with self.assertRaisesRegex(AgentError, "Content-wide file search"):
+                agent.run("Search every file for a token.")
+            self.assertEqual(client.tool_calls, [])
 
     def test_disallowed_nested_smart_tool_is_rejected(self):
         class SmartClient(FakeMCPClient):
