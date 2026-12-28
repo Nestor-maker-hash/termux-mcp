@@ -468,7 +468,7 @@ class AgentTests(unittest.TestCase):
                         tool_calls=[
                             ToolCall(
                                 "run_digest",
-                                {"cmd": "python -c \"open('/etc/passwd').read()\""},
+                                {"cmd": "cat /etc/passwd"},
                             )
                         ]
                     )
