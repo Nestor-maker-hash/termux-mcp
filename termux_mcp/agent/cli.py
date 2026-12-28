@@ -272,7 +272,8 @@ def _git_snapshot(project_root: str) -> str:
     for label, command in commands:
         try:
             result = subprocess.run(
-                command, capture_output=True, text=True, timeout=5, env=env, check=False,
+                command, capture_output=True, text=True, errors="replace",
+                timeout=5, env=env, check=False,
             )
         except (OSError, subprocess.TimeoutExpired):
             return "Git snapshot unavailable."
