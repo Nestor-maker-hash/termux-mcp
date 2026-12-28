@@ -163,7 +163,7 @@ def run_agent(
 
     provider_prompt = DEFAULT_SYSTEM_PROMPT
     if system_prompt:
-        provider_prompt += "\\nAdditional operator instructions:\\n" + system_prompt
+        provider_prompt += "\nAdditional operator instructions:\n" + system_prompt
 
     provider = OpenAICompatibleProvider(
         api_key,
