@@ -420,7 +420,7 @@ class AgentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             client = CommandClient()
             provider = FakeProvider(
-                [ProviderResponse(tool_calls=[ToolCall("run_digest", {"cmd": "cat .env"})])]
+                [ProviderResponse(tool_calls=[ToolCall("run_digest", {"cmd": "cat src/.env"})])]
             )
             agent = Agent(client, provider, allowed_tools=["run_digest"], project_root=root)
             agent.connect()
