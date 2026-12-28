@@ -89,6 +89,8 @@ class MCPClient:
                 "Failed to start MCP server: {}".format(exc)
             ) from exc
 
+        self._stdout_lines = queue.Queue()
+        self._stderr_tail = []
         self._reader_threads = [
             threading.Thread(target=self._drain_stdout, args=(self._process,), daemon=True),
             threading.Thread(target=self._drain_stderr, args=(self._process,), daemon=True),
