@@ -52,16 +52,20 @@ class Agent:
         provider: AgentProvider,
         *,
         max_iterations: int = 20,
+        max_tool_calls: int = 40,
         allowed_tools: Optional[Sequence[str]] = None,
         allowed_smart_tools: Optional[Sequence[str]] = None,
         project_root: Optional[str] = None,
     ) -> None:
         if max_iterations < 1:
             raise ValueError("max_iterations must be at least 1.")
+        if max_tool_calls < 1:
+            raise ValueError("max_tool_calls must be at least 1.")
 
         self.client = client
         self.provider = provider
         self.max_iterations = max_iterations
+        self.max_tool_calls = max_tool_calls
         self.allowed_tools = (
             frozenset(str(name) for name in allowed_tools)
             if allowed_tools is not None else None
@@ -155,6 +159,13 @@ class Agent:
 
                 for index, call in enumerate(response.tool_calls):
                     call_id = call_ids[index]
+
+                    if len(self.last_run_trace) >= self.max_tool_calls:
+                        raise AgentError(
+                            "Agent exceeded the maximum number of tool calls ({}).".format(
+                                self.max_tool_calls
+                            )
+                        )
 
                     trace_entry: Dict[str, Any] = {
                         "type": "tool_call",
