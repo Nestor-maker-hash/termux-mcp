@@ -180,8 +180,12 @@ class Agent:
                         self.last_run_trace.append(trace_entry)
                         raise
 
-                    trace_entry["success"] = True
-                    trace_entry["result"] = result_text
+                    if result.get("isError") is True:
+                        trace_entry["success"] = False
+                        trace_entry["error"] = result_text
+                    else:
+                        trace_entry["success"] = True
+                        trace_entry["result"] = result_text
                     self.last_run_trace.append(trace_entry)
 
                     messages.append(
