@@ -418,7 +418,7 @@ class AgentTests(unittest.TestCase):
             def list_tools(self):
                 return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
 
-        for command in ("git push origin main", "git commit -am done", "vercel --prod"):
+        for command in ("git push origin main", "git -C . push origin main", "git commit -am done", "vercel --prod"):
             with self.subTest(command=command), tempfile.TemporaryDirectory() as root:
                 client = CommandClient()
                 provider = FakeProvider(
