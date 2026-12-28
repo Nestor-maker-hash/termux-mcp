@@ -388,6 +388,30 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_run_digest_blocks_git_mutations_and_deployments(self):
+        class CommandClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
+
+        for command in ("git push origin main", "git commit -am done", "vercel --prod"):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as root:
+                client = CommandClient()
+                provider = FakeProvider(
+                    [
+                        ProviderResponse(
+                            tool_calls=[ToolCall("run_digest", {"cmd": command})]
+                        )
+                    ]
+                )
+                agent = Agent(
+                    client, provider, allowed_tools=["run_digest"], project_root=root
+                )
+                agent.connect()
+
+                with self.assertRaisesRegex(AgentError, "separate approval workflow"):
+                    agent.run("Run a release command.")
+                self.assertEqual(client.tool_calls, [])
+
     def test_run_digest_blocks_secret_file_reads(self):
         class CommandClient(FakeMCPClient):
             def list_tools(self):
