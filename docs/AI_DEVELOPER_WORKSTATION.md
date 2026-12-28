@@ -56,6 +56,8 @@ The allowlist is enforced again immediately before a tool call, so a provider
 cannot bypass the advertised tool list by returning an unexpected tool name.
 Each task also has a bounded iteration count and a 40-call tool budget by default.
 
+The `run_digest` command path is deliberately conservative: shell chaining, pipelines, redirections, command substitutions, and shell-variable expansion are rejected. Run one simple command per tool call; the agent can sequence calls itself. This reduces shell-parser bypass opportunities but is not a kernel/container sandbox, so keep the upstream MCP policy and approval controls enabled.
+
 The CLI also scopes file-oriented tools to the configured project root
 (default: the directory from which `termux-agent` is launched; override with
 `--project-root`). Path traversal,

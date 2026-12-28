@@ -366,6 +366,14 @@ class Agent:
         if not isinstance(command, str) or not command.strip():
             return
 
+        # The upstream command runner invokes a shell. Reject shell composition and
+        # expansion syntax here so a model cannot hide a second command or an
+        # out-of-scope path behind substitutions, pipelines, or redirections.
+        if any(char in command for char in (";", "|", "&", "<", ">", "$", "\x60", "(", ")", "\\n", "\\r")):
+            raise AgentError(
+                "Shell control syntax, substitutions, and redirections are blocked; run one simple command at a time."
+            )
+
         sensitive_pattern = re.compile(
             r"""(?i)(?:^|[\s"'=/])(?:\.env(?:[.\w-]+)?|\.ssh|\.aws|\.git|\.gnupg|\.config|\.kube|\.docker|\.gcloud|\.vercel|\.npmrc|\.pypirc|\.netrc|credentials\.json|service-account\.json)(?=$|[\s"'/ :])"""
         )

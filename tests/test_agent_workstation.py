@@ -481,6 +481,30 @@ class AgentTests(unittest.TestCase):
                 agent.run("Read a system file.")
             self.assertEqual(client.tool_calls, [])
 
+    def test_run_digest_blocks_shell_composition_and_expansion(self):
+        class CommandClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
+
+        commands = (
+            "cat .env; echo done",
+            'cat "$(printf /etc/passwd)"',
+            "printf safe > /tmp/agent-output",
+            "printf safe | tee output.txt",
+        )
+        for command in commands:
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as root:
+                client = CommandClient()
+                provider = FakeProvider(
+                    [ProviderResponse(tool_calls=[ToolCall("run_digest", {"cmd": command})])]
+                )
+                agent = Agent(client, provider, allowed_tools=["run_digest"], project_root=root)
+                agent.connect()
+
+                with self.assertRaisesRegex(AgentError, "Shell control syntax"):
+                    agent.run("Run a composed shell command.")
+                self.assertEqual(client.tool_calls, [])
+
     def test_run_digest_uses_project_root_for_safe_commands(self):
         class CommandClient(FakeMCPClient):
             def list_tools(self):
