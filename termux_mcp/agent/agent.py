@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol, Sequence
 
@@ -254,6 +256,9 @@ class Agent:
         if nested_name not in path_tools:
             return
 
+        if nested_name == "run_digest":
+            self._validate_command_scope(params.get("cmd"))
+
         if (
             nested_name == "file_find"
             and self.allowed_smart_tools is not None
@@ -308,6 +313,53 @@ class Agent:
                     raise AgentError(
                         "Access to sensitive path {!r} is blocked.".format(raw_path)
                     )
+
+    def _validate_command_scope(self, command: Any) -> None:
+        if not isinstance(command, str) or not command.strip():
+            return
+
+        sensitive_pattern = re.compile(
+            r"""(?i)(?:^|[\\s"'=])(?:\\.?env(?:[.\\w-]+)?|\\.ssh|\\.aws|\\.git|"
+            r"\\.gnupg|\\.config|\\.kube|\\.docker|\\.gcloud|\\.vercel|"
+            r"\\.npmrc|\\.pypirc|\\.netrc|credentials\\.json|service-account\\.json)"
+            r"""(?=$|[\\s"'/:])"""
+        )
+        if sensitive_pattern.search(command):
+            raise AgentError("Commands that access common secret paths are blocked.")
+
+        if re.search(r"(?i)\\$HOME(?:/|\\b)|~[/\\\\]", command):
+            raise AgentError(
+                "Commands using home-relative paths are blocked outside the configured project scope."
+            )
+
+        try:
+            tokens = shlex.split(command)
+        except ValueError as exc:
+            raise AgentError("Could not safely parse the requested shell command.") from exc
+
+        candidates = []
+        for token in tokens:
+            candidate = token.split("=", 1)[-1] if "=" in token else token
+            if candidate in ("..", "../", "..\\\\"):
+                raise AgentError("Parent-directory traversal in commands is blocked.")
+            if candidate.startswith(("/", "~", "./", "../")):
+                candidates.append(candidate)
+
+        for raw_path in candidates:
+            expanded = os.path.expanduser(raw_path)
+            if not os.path.isabs(expanded):
+                expanded = os.path.join(self.project_root, expanded)
+            resolved = os.path.realpath(expanded)
+            try:
+                inside_root = os.path.commonpath(
+                    [self.project_root, resolved]
+                ) == self.project_root
+            except ValueError:
+                inside_root = False
+            if not inside_root:
+                raise AgentError(
+                    "Command path {!r} is outside the configured project root.".format(raw_path)
+                )
 
     def _filter_tools(self, tools: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if self.allowed_tools is None:
