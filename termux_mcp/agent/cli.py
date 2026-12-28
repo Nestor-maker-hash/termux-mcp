@@ -38,7 +38,7 @@ READ_ONLY_SMART_TOOLS = frozenset({
     "explain_cmd", "fix_lookup", "policy_get", "metrics", "cap_list",
 })
 
-WRITE_ENABLED_TOOLS = READ_ONLY_TOOLS | frozenset({"run_digest"})
+WRITE_ENABLED_TOOLS = READ_ONLY_TOOLS | frozenset({"run_digest", "out_read"})
 WRITE_ENABLED_SMART_TOOLS = READ_ONLY_SMART_TOOLS | frozenset({"file_edit"})
 
 
