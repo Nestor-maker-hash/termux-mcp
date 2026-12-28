@@ -338,6 +338,26 @@ class AgentTests(unittest.TestCase):
         with self.assertRaises(AgentError):
             agent.run("Do something.")
 
+    def test_total_tool_call_limit_applies_within_one_response(self):
+        client = FakeMCPClient()
+        provider = FakeProvider(
+            [
+                ProviderResponse(
+                    tool_calls=[
+                        ToolCall("echo", {"text": "one"}),
+                        ToolCall("echo", {"text": "two"}),
+                    ]
+                )
+            ]
+        )
+        agent = Agent(client, provider, max_tool_calls=1)
+        agent.connect()
+
+        with self.assertRaisesRegex(AgentError, "maximum number of tool calls"):
+            agent.run("Call too many tools.")
+        self.assertEqual(len(client.tool_calls), 1)
+        self.assertEqual(len(agent.last_run_trace), 1)
+
     def test_iteration_limit(self):
         client = FakeMCPClient()
         provider = FakeProvider(
