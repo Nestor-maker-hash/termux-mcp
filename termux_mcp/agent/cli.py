@@ -201,6 +201,22 @@ def run_agent(task: str, **kwargs: Any) -> str:
             journal.finish_session(session_id)
 
 
+def _is_report_request(value: str) -> bool:
+    query = value.strip().lower()
+    if query in ("report", "status", "today"):
+        return True
+    return any(phrase in query for phrase in (
+        "how did the work go",
+        "how has the work been going",
+        "what did we work on",
+        "what did we do today",
+        "show my progress",
+        "show the work report",
+        "progress report",
+        "work report",
+    ))
+
+
 def run_interactive(**kwargs: Any) -> int:
     project_root = os.path.realpath(kwargs.get("project_root") or os.getcwd())
     agent = _build_agent(**kwargs)
@@ -222,6 +238,9 @@ def run_interactive(**kwargs: Any) -> int:
             if task.lower() == "/clear":
                 agent.clear_history()
                 print("agent> Conversation context cleared.")
+                continue
+            if _is_report_request(task):
+                print(render_report(project_root))
                 continue
             try:
                 print("agent> {}".format(
@@ -352,20 +371,7 @@ def tmx_main(argv: Optional[Sequence[str]] = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     if not arguments:
         return main([])
-    if arguments in (["report"], ["status"], ["today"]):
-        return main(["--report"])
-    query = " ".join(arguments).strip().lower()
-    report_phrases = (
-        "how did the work go",
-        "how has the work been going",
-        "what did we work on",
-        "what did we do today",
-        "show my progress",
-        "show the work report",
-        "progress report",
-        "work report",
-    )
-    if any(phrase in query for phrase in report_phrases):
+    if _is_report_request(" ".join(arguments)):
         return main(["--report"])
     return main(arguments)
 
