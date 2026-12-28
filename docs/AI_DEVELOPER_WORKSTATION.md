@@ -43,8 +43,8 @@ and other inspection tools. The agent also checks nested calls through the
 upstream `smart` dispatcher against an explicit read-only allowlist.
 
 By default, the agent cannot modify files or run commands. Passing
-`--allow-write` exposes only recoverable `file_edit` operations and the
-upstream `run_digest` command tool. The agent refuses model-supplied
+`--allow-write` exposes only recoverable `file_edit` operations, the upstream
+`run_digest` command tool, and `out_read` for inspecting that command's captured output. The agent refuses model-supplied
 `confirmed: true`; risky commands must go through the upstream MCP approval
 workflow. Destructive file operations, Git mutations (including add/commit/push), package
 publishing, and production deployments remain blocked in this initial integration. This flag does **not** disable or
