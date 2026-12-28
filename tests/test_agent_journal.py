@@ -1,5 +1,6 @@
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -66,6 +67,22 @@ class WorkJournalTests(unittest.TestCase):
 
             self.assertEqual(len(set(sessions)), 8)
             self.assertEqual(len(WorkJournal(db).recent_tasks(temp)), 0)
+
+    def test_report_read_does_not_require_writer_lock(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = str(Path(temp) / "journal.sqlite3")
+            journal = WorkJournal(db)
+            journal.start_session(temp)
+
+            # A concurrent writer may hold SQLite's RESERVED lock. A report
+            # performs only SELECTs and must remain available in that case.
+            blocker = sqlite3.connect(db, timeout=1)
+            try:
+                blocker.execute("BEGIN IMMEDIATE")
+                self.assertEqual(journal.recent_tasks(temp), [])
+            finally:
+                blocker.rollback()
+                blocker.close()
 
     def test_rejects_unknown_task_status(self):
         with tempfile.TemporaryDirectory() as temp:
