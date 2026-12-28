@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import queue
 import http.client
 from urllib.parse import urlparse
 from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
@@ -47,10 +48,17 @@ class MCPClient:
         self,
         command: Optional[List[str]] = None,
         cwd: Optional[str] = None,
+        timeout: float = 30.0,
     ) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be greater than zero.")
         self.command = command or ["termux-native-mcp", "--stdio"]
         self.cwd = cwd
+        self.timeout = timeout
 
+        self._stdout_lines = queue.Queue()
+        self._stderr_tail: List[str] = []
+        self._reader_threads: List[threading.Thread] = []
         self._process: Optional[subprocess.Popen] = None
         self._next_id = 1
         self._lock = threading.Lock()
@@ -80,6 +88,13 @@ class MCPClient:
             raise MCPClientError(
                 "Failed to start MCP server: {}".format(exc)
             ) from exc
+
+        self._reader_threads = [
+            threading.Thread(target=self._drain_stdout, args=(self._process,), daemon=True),
+            threading.Thread(target=self._drain_stderr, args=(self._process,), daemon=True),
+        ]
+        for thread in self._reader_threads:
+            thread.start()
 
         try:
             result = self._request(
@@ -154,6 +169,10 @@ class MCPClient:
                 stream.close()
             except Exception:
                 pass
+
+        for thread in self._reader_threads:
+            thread.join(timeout=0.2)
+        self._reader_threads = []
 
     def __enter__(self) -> "MCPClient":
         self.connect()
@@ -232,33 +251,38 @@ class MCPClient:
                 "Failed to write to MCP server: {}".format(exc)
             ) from exc
 
-    def _read_message(self) -> Dict[str, Any]:
-        process = self._process
+    def _drain_stdout(self, process: subprocess.Popen) -> None:
+        if process.stdout is None:
+            self._stdout_lines.put(None)
+            return
+        try:
+            for line in iter(process.stdout.readline, ""):
+                self._stdout_lines.put(line)
+        finally:
+            self._stdout_lines.put(None)
 
-        if process is None or process.stdout is None:
+    def _drain_stderr(self, process: subprocess.Popen) -> None:
+        if process.stderr is None:
+            return
+        for line in iter(process.stderr.readline, ""):
+            self._stderr_tail.append(line.rstrip())
+            if len(self._stderr_tail) > 40:
+                del self._stderr_tail[:-40]
+
+    def _read_message(self) -> Dict[str, Any]:
+        if self._process is None:
             raise MCPClientError("MCP server is not running.")
 
         try:
-            line = process.stdout.readline()
-        except OSError as exc:
+            line = self._stdout_lines.get(timeout=self.timeout)
+        except queue.Empty as exc:
             raise MCPClientError(
-                "Failed to read from MCP server: {}".format(exc)
+                "Timed out after {}s waiting for an MCP response.".format(self.timeout)
             ) from exc
 
-        if not line:
-            stderr = ""
-            if process.stderr is not None:
-                try:
-                    stderr = process.stderr.read().strip()
-                except Exception:
-                    pass
-
-            detail = (
-                " MCP stderr: {}".format(stderr)
-                if stderr
-                else ""
-            )
-
+        if line is None:
+            stderr = "\n".join(self._stderr_tail).strip()
+            detail = " MCP stderr: {}".format(stderr) if stderr else ""
             raise MCPClientError(
                 "MCP server closed stdout unexpectedly.{}".format(detail)
             )
