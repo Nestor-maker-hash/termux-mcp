@@ -35,7 +35,7 @@ READ_ONLY_TOOLS = frozenset({
 
 READ_ONLY_SMART_TOOLS = frozenset({
     "project_profile", "file_find", "graph_query", "shell_lint", "plan_check",
-    "explain_cmd", "fix_lookup", "policy_get", "timeline", "metrics", "cap_list",
+    "explain_cmd", "fix_lookup", "policy_get", "metrics", "cap_list",
 })
 
 WRITE_ENABLED_TOOLS = READ_ONLY_TOOLS | frozenset({"run_digest"})
