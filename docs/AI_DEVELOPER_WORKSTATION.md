@@ -48,6 +48,7 @@ controls enabled.
 
 The allowlist is enforced again immediately before a tool call, so a provider
 cannot bypass the advertised tool list by returning an unexpected tool name.
+Each task also has a bounded iteration count and a 40-call tool budget by default.
 
 The CLI also scopes file-oriented tools to the configured project root
 (default: the directory from which `termux-agent` is launched; override with
