@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,6 +51,21 @@ class WorkJournalTests(unittest.TestCase):
 
             self.assertEqual(rows[2]["tool_trace"][0]["name"], "read")
             self.assertNotIn("must not be stored", json.dumps(rows))
+
+    def test_concurrent_startup_serializes_schema_initialization(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = str(Path(temp) / "journal.sqlite3")
+            barrier = __import__("threading").Barrier(8)
+
+            def start_session(_):
+                barrier.wait()
+                return WorkJournal(db).start_session(temp)
+
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                sessions = list(pool.map(start_session, range(8)))
+
+            self.assertEqual(len(set(sessions)), 8)
+            self.assertEqual(len(WorkJournal(db).recent_tasks(temp)), 0)
 
     def test_rejects_unknown_task_status(self):
         with tempfile.TemporaryDirectory() as temp:
