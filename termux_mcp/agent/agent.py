@@ -230,7 +230,11 @@ class Agent:
             nested = arguments.get("params")
             params = nested if isinstance(nested, dict) else {}
 
-        if nested_name not in ("ls", "read", "project_profile", "file_find"):
+        path_tools = {
+            "ls", "read", "write", "delete", "mkdir", "move", "copy",
+            "search", "project_profile", "file_find", "file_edit", "project_run",
+        }
+        if nested_name not in path_tools:
             return
 
         if (
@@ -242,44 +246,50 @@ class Agent:
                 "Content-wide file search is disabled in the default safe mode."
             )
 
-        raw_path = params.get("path") or params.get("file")
-        if not raw_path and nested_name in ("ls", "project_profile", "file_find"):
+        path_keys = ("path", "file", "src", "dest", "target", "root", "dir")
+        path_values = [
+            (key, params.get(key))
+            for key in path_keys
+            if isinstance(params.get(key), str) and params.get(key).strip()
+        ]
+        if not path_values and nested_name in ("ls", "search", "project_profile", "file_find"):
             params["path"] = self.project_root
-            raw_path = self.project_root
-        if not isinstance(raw_path, str) or not raw_path.strip():
+            path_values = [("path", self.project_root)]
+        if not path_values:
             raise AgentError(
                 "Tool {!r} requires a project-relative path.".format(nested_name)
-            )
-
-        expanded = os.path.expanduser(raw_path)
-        if not os.path.isabs(expanded):
-            expanded = os.path.join(self.project_root, expanded)
-        resolved = os.path.realpath(expanded)
-
-        try:
-            inside_root = os.path.commonpath(
-                [self.project_root, resolved]
-            ) == self.project_root
-        except ValueError:
-            inside_root = False
-        if not inside_root:
-            raise AgentError(
-                "Path {!r} is outside the configured project root.".format(raw_path)
             )
 
         sensitive_names = {
             ".ssh", ".aws", ".gnupg", ".config", "secrets",
             "id_rsa", "id_ed25519", "credentials.json", "service-account.json",
         }
-        for part in os.path.normpath(resolved).split(os.sep):
-            lowered = part.lower()
-            if lowered in sensitive_names or (
-                lowered.startswith(".env")
-                and lowered not in (".env.example", ".env.sample")
-            ):
+        for key, raw_path in path_values:
+            expanded = os.path.expanduser(raw_path)
+            if not os.path.isabs(expanded):
+                expanded = os.path.join(self.project_root, expanded)
+            resolved = os.path.realpath(expanded)
+
+            try:
+                inside_root = os.path.commonpath(
+                    [self.project_root, resolved]
+                ) == self.project_root
+            except ValueError:
+                inside_root = False
+            if not inside_root:
                 raise AgentError(
-                    "Access to sensitive path {!r} is blocked.".format(raw_path)
+                    "Path {!r} is outside the configured project root.".format(raw_path)
                 )
+
+            for part in os.path.normpath(resolved).split(os.sep):
+                lowered = part.lower()
+                if lowered in sensitive_names or (
+                    lowered.startswith(".env")
+                    and lowered not in (".env.example", ".env.sample")
+                ):
+                    raise AgentError(
+                        "Access to sensitive path {!r} is blocked.".format(raw_path)
+                    )
 
     def _filter_tools(self, tools: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if self.allowed_tools is None:
