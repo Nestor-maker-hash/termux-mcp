@@ -312,7 +312,10 @@ class Agent:
             for key in path_keys
             if isinstance(params.get(key), str) and params.get(key).strip()
         ]
-        if not path_values and nested_name in ("ls", "search", "project_profile", "file_find", "run_digest"):
+        if not path_values and nested_name == "run_digest":
+            params["cwd"] = self.project_root
+            path_values = [("cwd", self.project_root)]
+        elif not path_values and nested_name in ("ls", "search", "project_profile", "file_find"):
             params["path"] = self.project_root
             path_values = [("path", self.project_root)]
         if not path_values:
