@@ -35,46 +35,56 @@ class WorkJournal:
             os.chmod(str(self.path.parent), 0o700)
         except OSError:
             pass
-        connection = sqlite3.connect(str(self.path), timeout=10)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS sessions (
-                id TEXT PRIMARY KEY,
-                project_root TEXT NOT NULL,
-                started_at TEXT NOT NULL,
-                ended_at TEXT
-            )
-            """
-        )
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tasks (
-                id TEXT PRIMARY KEY,
-                session_id TEXT,
-                project_root TEXT NOT NULL,
-                task TEXT NOT NULL,
-                started_at TEXT NOT NULL,
-                finished_at TEXT,
-                status TEXT NOT NULL,
-                output TEXT,
-                error TEXT,
-                tool_trace_json TEXT NOT NULL DEFAULT '[]',
-                FOREIGN KEY(session_id) REFERENCES sessions(id)
-            )
-            """
-        )
-        connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tasks_project_started "
-            "ON tasks(project_root, started_at DESC)"
-        )
-        connection.commit()
+        connection = sqlite3.connect(str(self.path), timeout=15)
         try:
-            os.chmod(str(self.path), 0o600)
-        except OSError:
-            pass
-        return connection
+            connection.row_factory = sqlite3.Row
+            # Make the lock wait explicit on Android/Termux, where multiple
+            # tmx processes may initialize or read the journal concurrently.
+            connection.execute("PRAGMA busy_timeout = 15000")
+            connection.execute("PRAGMA foreign_keys = ON")
+            # Acquire the writer lock before schema checks/DDL so concurrent
+            # first-time startup cannot interleave partial initialization.
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    id TEXT PRIMARY KEY,
+                    project_root TEXT NOT NULL,
+                    started_at TEXT NOT NULL,
+                    ended_at TEXT
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id TEXT PRIMARY KEY,
+                    session_id TEXT,
+                    project_root TEXT NOT NULL,
+                    task TEXT NOT NULL,
+                    started_at TEXT NOT NULL,
+                    finished_at TEXT,
+                    status TEXT NOT NULL,
+                    output TEXT,
+                    error TEXT,
+                    tool_trace_json TEXT NOT NULL DEFAULT '[]',
+                    FOREIGN KEY(session_id) REFERENCES sessions(id)
+                )
+                """
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_tasks_project_started "
+                "ON tasks(project_root, started_at DESC)"
+            )
+            connection.commit()
+            try:
+                os.chmod(str(self.path), 0o600)
+            except OSError:
+                pass
+            return connection
+        except Exception:
+            connection.close()
+            raise
 
     @contextmanager
     def _connection(self):
