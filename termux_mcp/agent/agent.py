@@ -85,6 +85,10 @@ class Agent:
         self.project_root = os.path.realpath(
             os.path.expanduser(project_root or os.getcwd())
         )
+        if self.project_root == os.path.sep:
+            raise ValueError("project_root cannot be the filesystem root.")
+        if not os.path.isdir(self.project_root):
+            raise ValueError("project_root must be an existing directory.")
 
         self._tools: Optional[List[Dict[str, Any]]] = None
         self.last_run_trace: List[Dict[str, Any]] = []
