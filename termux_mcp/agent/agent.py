@@ -112,6 +112,10 @@ class Agent:
             )
 
             if response.tool_calls:
+                call_ids = [
+                    call.id or "call_{}".format(len(self.last_run_trace) + index + 1)
+                    for index, call in enumerate(response.tool_calls)
+                ]
                 assistant_message: Dict[str, Any] = {
                     "role": "assistant",
                     "content": response.content,
@@ -119,7 +123,7 @@ class Agent:
                 }
 
                 for index, call in enumerate(response.tool_calls):
-                    call_id = call.id or "call_{}".format(index + 1)
+                    call_id = call_ids[index]
 
                     tool_call_message: Dict[str, Any] = {
                         "id": call_id,
@@ -140,7 +144,7 @@ class Agent:
                 messages.append(assistant_message)
 
                 for index, call in enumerate(response.tool_calls):
-                    call_id = call.id or "call_{}".format(index + 1)
+                    call_id = call_ids[index]
 
                     trace_entry: Dict[str, Any] = {
                         "type": "tool_call",
