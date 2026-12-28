@@ -176,6 +176,10 @@ class Agent:
                                 raise AgentError(
                                     "Smart tool {!r} is not enabled for this agent session.".format(nested_name)
                                 )
+                        if call.name == "run_digest" and bool(call.arguments.get("confirmed")):
+                            raise AgentError(
+                                "The model cannot self-approve a risky command; use the MCP approval workflow."
+                            )
                         self._validate_project_paths(call.name, call.arguments)
                         result = self.client.call_tool(
                             call.name,
@@ -235,7 +239,7 @@ class Agent:
 
         path_tools = {
             "ls", "read", "write", "delete", "mkdir", "move", "copy",
-            "search", "project_profile", "file_find", "file_edit", "project_run",
+            "search", "project_profile", "file_find", "file_edit", "project_run", "run_digest",
         }
         if nested_name not in path_tools:
             return
@@ -249,13 +253,13 @@ class Agent:
                 "Content-wide file search is disabled in the default safe mode."
             )
 
-        path_keys = ("path", "file", "src", "dest", "target", "root", "dir")
+        path_keys = ("path", "file", "src", "dest", "target", "root", "dir", "cwd")
         path_values = [
             (key, params.get(key))
             for key in path_keys
             if isinstance(params.get(key), str) and params.get(key).strip()
         ]
-        if not path_values and nested_name in ("ls", "search", "project_profile", "file_find"):
+        if not path_values and nested_name in ("ls", "search", "project_profile", "file_find", "run_digest"):
             params["path"] = self.project_root
             path_values = [("path", self.project_root)]
         if not path_values:
