@@ -182,9 +182,9 @@ def _build_agent(
     )
 
     project_root = os.path.realpath(project_root or os.getcwd())
-    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\\nConfigured project root: " + project_root
+    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\nConfigured project root: " + project_root
     if system_prompt:
-        provider_prompt += "\\nAdditional operator instructions:\\n" + system_prompt
+        provider_prompt += "\nAdditional operator instructions:\n" + system_prompt
 
     provider = OpenAICompatibleProvider(
         api_key,
@@ -242,6 +242,9 @@ def run_interactive(**kwargs: Any) -> int:
 
             try:
                 print("agent> {}".format(agent.run(task)))
+            except KeyboardInterrupt:
+                print()
+                break
             except (AgentError, ProviderError, RuntimeError, ValueError) as exc:
                 print("termux-agent: {}".format(exc), file=sys.stderr)
         return 0
