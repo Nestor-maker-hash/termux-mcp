@@ -414,3 +414,8 @@ service (SaaS), must release their changes under the same license.
 
 Note: versions up to 0.8.3 were released under the MIT License; those
 releases keep their MIT terms. AGPL-3.0 applies from 0.8.4 onward.
+
+
+## AI developer workstation
+
+The optional `termux-agent` CLI provides a provider-backed, multi-step MCP agent. See [AI Developer Workstation setup and safety](docs/AI_DEVELOPER_WORKSTATION.md) for installation, configuration, and its read-only-by-default behaviour.
