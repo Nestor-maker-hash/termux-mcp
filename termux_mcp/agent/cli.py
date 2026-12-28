@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from typing import Any
 from typing import Optional, Sequence
 
 from .agent import Agent, AgentError
@@ -155,8 +156,7 @@ def create_client(args: argparse.Namespace):
     return MCPClient(timeout=args.timeout)
 
 
-def run_agent(
-    task: str,
+def _build_agent(
     *,
     api_key: str,
     model: str,
@@ -170,7 +170,7 @@ def run_agent(
     system_prompt: Optional[str] = None,
     allow_write: bool = False,
     project_root: Optional[str] = None,
-) -> str:
+) -> Agent:
     client = (
         HTTPMCPClient(
             mcp_url,
@@ -182,9 +182,9 @@ def run_agent(
     )
 
     project_root = os.path.realpath(project_root or os.getcwd())
-    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\nConfigured project root: " + project_root
+    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\\nConfigured project root: " + project_root
     if system_prompt:
-        provider_prompt += "\nAdditional operator instructions:\n" + system_prompt
+        provider_prompt += "\\nAdditional operator instructions:\\n" + system_prompt
 
     provider = OpenAICompatibleProvider(
         api_key,
@@ -194,7 +194,7 @@ def run_agent(
         system_prompt=provider_prompt,
     )
 
-    agent = Agent(
+    return Agent(
         client,
         provider,
         max_iterations=max_iterations,
@@ -206,6 +206,12 @@ def run_agent(
         project_root=project_root,
     )
 
+
+def run_agent(
+    task: str,
+    **kwargs: Any,
+) -> str:
+    agent = _build_agent(**kwargs)
     try:
         agent.connect()
         return agent.run(task)
@@ -213,12 +219,39 @@ def run_agent(
         agent.close()
 
 
+def run_interactive(**kwargs: Any) -> int:
+    agent = _build_agent(**kwargs)
+    try:
+        agent.connect()
+        print("Termux agent connected. Type /clear to reset context or /exit to quit.")
+        while True:
+            try:
+                task = input("you> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                break
+
+            if not task:
+                continue
+            if task.lower() in ("/exit", "/quit", "exit", "quit"):
+                break
+            if task.lower() == "/clear":
+                agent.clear_history()
+                print("agent> Conversation context cleared.")
+                continue
+
+            try:
+                print("agent> {}".format(agent.run(task)))
+            except (AgentError, ProviderError, RuntimeError, ValueError) as exc:
+                print("termux-agent: {}".format(exc), file=sys.stderr)
+        return 0
+    finally:
+        agent.close()
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-
-    if not args.task or not args.task.strip():
-        parser.error("a task is required")
 
     api_key = args.api_key or os.environ.get("TERMUX_AGENT_API_KEY")
 
@@ -228,28 +261,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "TERMUX_AGENT_API_KEY"
         )
 
+    options = {
+        "api_key": api_key,
+        "model": args.model,
+        "base_url": args.base_url,
+        "http": args.http,
+        "mcp_url": args.mcp_url,
+        "mcp_token": args.mcp_token,
+        "max_iterations": args.max_iterations,
+        "max_tool_calls": args.max_tool_calls,
+        "timeout": args.timeout,
+        "system_prompt": args.system_prompt,
+        "allow_write": args.allow_write,
+        "project_root": args.project_root,
+    }
+
     try:
-        result = run_agent(
-            args.task,
-            api_key=api_key,
-            model=args.model,
-            base_url=args.base_url,
-            http=args.http,
-            mcp_url=args.mcp_url,
-            mcp_token=args.mcp_token,
-            max_iterations=args.max_iterations,
-            max_tool_calls=args.max_tool_calls,
-            timeout=args.timeout,
-            system_prompt=args.system_prompt,
-            allow_write=args.allow_write,
-            project_root=args.project_root,
-        )
+        if args.task and args.task.strip():
+            print(run_agent(args.task, **options))
+            return 0
+        return run_interactive(**options)
     except (AgentError, ProviderError, RuntimeError, ValueError) as exc:
         print("termux-agent: {}".format(exc), file=sys.stderr)
         return 1
-
-    print(result)
-    return 0
 
 
 if __name__ == "__main__":
