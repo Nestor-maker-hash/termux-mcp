@@ -388,6 +388,26 @@ class Agent:
         except ValueError as exc:
             raise AgentError("Could not safely parse the requested shell command.") from exc
 
+        restricted_git_subcommands = {
+            "add", "am", "apply", "branch", "cherry-pick", "clean", "commit",
+            "config", "fetch", "init", "merge", "mv", "pull", "push", "rebase",
+            "reset", "restore", "rm", "stash", "submodule", "switch", "tag",
+            "worktree", "checkout",
+        }
+        for index, token in enumerate(tokens):
+            if os.path.basename(token) != "git":
+                continue
+            cursor = index + 1
+            while cursor < len(tokens) and tokens[cursor].startswith("-"):
+                if tokens[cursor] in ("-C", "-c", "--git-dir", "--work-tree"):
+                    cursor += 2
+                else:
+                    cursor += 1
+            if cursor < len(tokens) and tokens[cursor].lower() in restricted_git_subcommands:
+                raise AgentError(
+                    "Git mutations require a separate approval workflow."
+                )
+
         candidates = []
         for match in re.finditer(r"""(?<![A-Za-z0-9_])/(?:[^\s"'\x60;&|)]+)""", command):
             raw_path = match.group(0).rstrip(",]")
