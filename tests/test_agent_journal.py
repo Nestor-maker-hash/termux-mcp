@@ -84,6 +84,68 @@ class WorkJournalTests(unittest.TestCase):
                 blocker.rollback()
                 blocker.close()
 
+    def test_concurrent_writes_and_report_reads_remain_consistent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = str(Path(temp) / "journal.sqlite3")
+            project = str(Path(temp) / "project")
+            Path(project).mkdir()
+            setup = WorkJournal(db)
+            sessions = [
+                setup.start_session(project)
+                for _ in range(4)
+            ]
+            barrier = __import__("threading").Barrier(7)
+            failures = []
+            failure_lock = __import__("threading").Lock()
+
+            def record_failure(exc):
+                with failure_lock:
+                    failures.append(repr(exc))
+
+            def writer(session_id, worker):
+                journal = WorkJournal(db)
+                try:
+                    barrier.wait()
+                    for index in range(20):
+                        task = journal.start_task(
+                            session_id, project, f"writer-{worker}-task-{index}"
+                        )
+                        journal.finish_task(
+                            task,
+                            status="success",
+                            output=f"completed-{worker}-{index}",
+                        )
+                except Exception as exc:
+                    record_failure(exc)
+
+            def reader():
+                journal = WorkJournal(db)
+                try:
+                    barrier.wait()
+                    for _ in range(80):
+                        rows = journal.recent_tasks(project, limit=100)
+                        self.assertLessEqual(len(rows), 80)
+                except Exception as exc:
+                    record_failure(exc)
+
+            with ThreadPoolExecutor(max_workers=7) as pool:
+                futures = [
+                    pool.submit(writer, session_id, worker)
+                    for worker, session_id in enumerate(sessions)
+                ]
+                futures.extend(pool.submit(reader) for _ in range(3))
+                for future in futures:
+                    future.result(timeout=60)
+
+            self.assertEqual(failures, [])
+            rows = WorkJournal(db).recent_tasks(project, limit=100)
+            self.assertEqual(len(rows), 80)
+            self.assertTrue(all(row["status"] == "success" for row in rows))
+            self.assertEqual(
+                len({row["task"] for row in rows}),
+                80,
+            )
+
     def test_rejects_unknown_task_status(self):
         with tempfile.TemporaryDirectory() as temp:
             journal = WorkJournal(str(Path(temp) / "journal.sqlite3"))
