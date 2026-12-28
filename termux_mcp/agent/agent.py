@@ -70,9 +70,8 @@ class Agent:
             frozenset(str(name) for name in allowed_smart_tools)
             if allowed_smart_tools is not None else None
         )
-        self.project_root = (
-            os.path.realpath(os.path.expanduser(project_root))
-            if project_root else None
+        self.project_root = os.path.realpath(
+            os.path.expanduser(project_root or os.getcwd())
         )
 
         self._tools: Optional[List[Dict[str, Any]]] = None
