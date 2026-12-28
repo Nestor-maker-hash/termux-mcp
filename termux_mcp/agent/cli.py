@@ -169,7 +169,7 @@ def run_agent(
     )
 
     project_root = os.path.realpath(project_root or os.getcwd())
-    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\\nConfigured project root: " + project_root
+    provider_prompt = DEFAULT_SYSTEM_PROMPT + "\nConfigured project root: " + project_root
     if system_prompt:
         provider_prompt += "\nAdditional operator instructions:\n" + system_prompt
 
