@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
-from typing import Any
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 
 from .agent import Agent, AgentError
+from .journal import WorkJournal
 from .mcp_client import HTTPMCPClient, MCPClient
 from .providers import OpenAICompatibleProvider, ProviderError
 
@@ -26,8 +27,7 @@ and confirmation responses. Never retry a blocked or denied operation by using a
 bypass the restriction. Use only the tools made available in this session.
 When write-capable tools are available, make only changes explicitly requested
 by the user and preserve recoverability using the server's safety mechanisms.
-""" 
-
+"""
 
 READ_ONLY_TOOLS = frozenset({
     "ls", "read", "smart", "tool_search",
@@ -53,106 +53,65 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         help="Task for the agent to perform.",
     )
-
     parser.add_argument(
-        "--api-key",
-        default=None,
-        help="LLM API key. Defaults to TERMUX_AGENT_API_KEY.",
+        "--report",
+        action="store_true",
+        help="Show the local project work journal and read-only Git status without calling an LLM.",
     )
-
+    parser.add_argument(
+        "--report-limit",
+        type=int,
+        default=10,
+        help="Maximum number of recent tasks to show in a report (default: 10).",
+    )
+    parser.add_argument("--api-key", default=None,
+                        help="LLM API key. Defaults to TERMUX_AGENT_API_KEY.")
     parser.add_argument(
         "--model",
-        default=os.environ.get(
-            "TERMUX_AGENT_MODEL",
-            "gpt-4o-mini",
-        ),
+        default=os.environ.get("TERMUX_AGENT_MODEL", "gpt-4o-mini"),
         help="LLM model name.",
     )
-
     parser.add_argument(
         "--base-url",
-        default=os.environ.get(
-            "TERMUX_AGENT_BASE_URL",
-            "https://api.openai.com/v1",
-        ),
+        default=os.environ.get("TERMUX_AGENT_BASE_URL", "https://api.openai.com/v1"),
         help="OpenAI-compatible API base URL.",
     )
-
-    parser.add_argument(
-        "--http",
-        action="store_true",
-        help="Connect to MCP over HTTP instead of stdio.",
-    )
-
+    parser.add_argument("--http", action="store_true",
+                        help="Connect to MCP over HTTP instead of stdio.")
     parser.add_argument(
         "--mcp-url",
-        default=os.environ.get(
-            "TERMUX_AGENT_MCP_URL",
-            "http://127.0.0.1:8081/mcp",
-        ),
+        default=os.environ.get("TERMUX_AGENT_MCP_URL", "http://127.0.0.1:8081/mcp"),
         help="MCP HTTP endpoint.",
     )
-
-    parser.add_argument(
-        "--mcp-token",
-        default=os.environ.get(
-            "TERMUX_AGENT_MCP_TOKEN",
-        ),
-        help="MCP HTTP bearer token.",
-    )
-
+    parser.add_argument("--mcp-token", default=os.environ.get("TERMUX_AGENT_MCP_TOKEN"),
+                        help="MCP HTTP bearer token.")
     parser.add_argument(
         "--project-root",
         default=os.getcwd(),
         help="Project directory the agent may inspect (defaults to the current directory).",
     )
-
     parser.add_argument(
         "--allow-write",
         action="store_true",
         help="Expose write-capable MCP tools. The server's own safety gates still apply.",
     )
-
-    parser.add_argument(
-        "--max-iterations",
-        type=int,
-        default=20,
-        help="Maximum agent tool-loop iterations.",
-    )
-
-    parser.add_argument(
-        "--max-tool-calls",
-        type=int,
-        default=40,
-        help="Maximum MCP tool calls allowed in one task.",
-    )
-
-    parser.add_argument(
-        "--timeout",
-        type=int,
-        default=60,
-        help="LLM request timeout in seconds.",
-    )
-
+    parser.add_argument("--max-iterations", type=int, default=20,
+                        help="Maximum agent tool-loop iterations.")
+    parser.add_argument("--max-tool-calls", type=int, default=40,
+                        help="Maximum MCP tool calls allowed in one task.")
+    parser.add_argument("--timeout", type=int, default=60,
+                        help="LLM request timeout in seconds.")
     parser.add_argument(
         "--system-prompt",
-        default=os.environ.get(
-            "TERMUX_AGENT_SYSTEM_PROMPT",
-        ),
+        default=os.environ.get("TERMUX_AGENT_SYSTEM_PROMPT"),
         help="Optional system prompt.",
     )
-
     return parser
 
 
 def create_client(args: argparse.Namespace):
     if args.http:
-        return HTTPMCPClient(
-            args.mcp_url,
-            auth_token=args.mcp_token,
-            timeout=args.timeout,
-        )
-
+        return HTTPMCPClient(args.mcp_url, auth_token=args.mcp_token, timeout=args.timeout)
     return MCPClient(timeout=args.timeout)
 
 
@@ -172,20 +131,13 @@ def _build_agent(
     project_root: Optional[str] = None,
 ) -> Agent:
     client = (
-        HTTPMCPClient(
-            mcp_url,
-            auth_token=mcp_token,
-            timeout=timeout,
-        )
-        if http
-        else MCPClient(timeout=timeout)
+        HTTPMCPClient(mcp_url, auth_token=mcp_token, timeout=timeout)
+        if http else MCPClient(timeout=timeout)
     )
-
     project_root = os.path.realpath(project_root or os.getcwd())
     provider_prompt = DEFAULT_SYSTEM_PROMPT + "\nConfigured project root: " + project_root
     if system_prompt:
         provider_prompt += "\nAdditional operator instructions:\n" + system_prompt
-
     provider = OpenAICompatibleProvider(
         api_key,
         model=model,
@@ -193,7 +145,6 @@ def _build_agent(
         timeout=timeout,
         system_prompt=provider_prompt,
     )
-
     return Agent(
         client,
         provider,
@@ -207,19 +158,51 @@ def _build_agent(
     )
 
 
-def run_agent(
+def _run_recorded_task(
+    agent: Agent,
+    journal: WorkJournal,
+    session_id: str,
+    project_root: str,
     task: str,
-    **kwargs: Any,
 ) -> str:
+    task_id = journal.start_task(session_id, project_root, task)
+    try:
+        output = agent.run(task)
+    except KeyboardInterrupt:
+        journal.finish_task(
+            task_id, status="interrupted", error="Interrupted by operator.",
+            trace=agent.last_run_trace,
+        )
+        raise
+    except Exception as exc:
+        journal.finish_task(
+            task_id, status="failed", error="{}: {}".format(type(exc).__name__, exc),
+            trace=agent.last_run_trace,
+        )
+        raise
+    journal.finish_task(
+        task_id, status="success", output=output, trace=agent.last_run_trace,
+    )
+    return output
+
+
+def run_agent(task: str, **kwargs: Any) -> str:
+    project_root = os.path.realpath(kwargs.get("project_root") or os.getcwd())
+    journal = WorkJournal()
+    session_id = journal.start_session(project_root)
     agent = _build_agent(**kwargs)
     try:
         agent.connect()
-        return agent.run(task)
+        return _run_recorded_task(agent, journal, session_id, project_root, task)
     finally:
         agent.close()
+        journal.finish_session(session_id)
 
 
 def run_interactive(**kwargs: Any) -> int:
+    project_root = os.path.realpath(kwargs.get("project_root") or os.getcwd())
+    journal = WorkJournal()
+    session_id = journal.start_session(project_root)
     agent = _build_agent(**kwargs)
     try:
         agent.connect()
@@ -230,7 +213,6 @@ def run_interactive(**kwargs: Any) -> int:
             except (EOFError, KeyboardInterrupt):
                 print()
                 break
-
             if not task:
                 continue
             if task.lower() in ("/exit", "/quit", "exit", "quit"):
@@ -239,9 +221,10 @@ def run_interactive(**kwargs: Any) -> int:
                 agent.clear_history()
                 print("agent> Conversation context cleared.")
                 continue
-
             try:
-                print("agent> {}".format(agent.run(task)))
+                print("agent> {}".format(
+                    _run_recorded_task(agent, journal, session_id, project_root, task)
+                ))
             except KeyboardInterrupt:
                 print()
                 break
@@ -250,19 +233,91 @@ def run_interactive(**kwargs: Any) -> int:
         return 0
     finally:
         agent.close()
+        journal.finish_session(session_id)
+
+
+def _git_snapshot(project_root: str) -> str:
+    """Collect safe, read-only Git metadata without exposing the .git directory to MCP."""
+    env = dict(os.environ)
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    commands = [
+        ("Working tree", ["git", "-C", project_root, "status", "--short", "--branch"]),
+        ("Recent commits", ["git", "-C", project_root, "log", "-5", "--format=%h %s"]),
+    ]
+    sections = []
+    for label, command in commands:
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, timeout=5, env=env, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "Git snapshot unavailable."
+        if result.returncode != 0:
+            return "No Git repository detected (or Git metadata is unavailable)."
+        sections.append("{}:\n{}".format(label, result.stdout.strip() or "(none)"))
+    return "\n".join(sections)
+
+
+def render_report(project_root: str, limit: int = 10) -> str:
+    project_root = os.path.realpath(project_root)
+    journal = WorkJournal()
+    tasks = journal.recent_tasks(project_root, limit=limit)
+    lines = [
+        "TMX WORK REPORT",
+        "Project: {}".format(project_root),
+        "",
+        _git_snapshot(project_root),
+        "",
+        "RECENT AGENT TASKS",
+    ]
+    if not tasks:
+        lines.append("No agent tasks have been recorded for this project yet.")
+    else:
+        for item in tasks:
+            lines.extend([
+                "[{}] {}".format(item["status"].upper(), item["started_at"]),
+                "Task: {}".format(item["task"]),
+            ])
+            trace = item.get("tool_trace") or []
+            if trace:
+                successful = sum(1 for step in trace if step.get("success"))
+                lines.append("Tool calls recorded: {} ({} successful)".format(
+                    len(trace), successful
+                ))
+                names = ", ".join(step.get("name", "unknown") for step in trace)
+                lines.append("Tools: {}".format(names))
+            if item.get("output"):
+                lines.append("Result: {}".format(item["output"]))
+            if item.get("error"):
+                lines.append("Error: {}".format(item["error"]))
+            if item["status"] == "running":
+                lines.append("This task has no completion record; it may have been interrupted.")
+            lines.append("")
+    lines.extend([
+        "Evidence note: task outcomes come from this device's local journal.",
+        "Git status and commit summaries are read-only snapshots from now.",
+    ])
+    return "\n".join(lines)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    api_key = args.api_key or os.environ.get("TERMUX_AGENT_API_KEY")
+    if args.report:
+        if args.report_limit < 1:
+            parser.error("--report-limit must be at least 1")
+        try:
+            print(render_report(args.project_root, args.report_limit))
+            return 0
+        except (OSError, RuntimeError, ValueError) as exc:
+            print("termux-agent: report failed: {}".format(exc), file=sys.stderr)
+            return 1
 
+    api_key = args.api_key or os.environ.get("TERMUX_AGENT_API_KEY")
     if not api_key:
-        parser.error(
-            "API key required; use --api-key or "
-            "TERMUX_AGENT_API_KEY"
-        )
+        parser.error("API key required; use --api-key or TERMUX_AGENT_API_KEY")
 
     options = {
         "api_key": api_key,
@@ -278,7 +333,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "allow_write": args.allow_write,
         "project_root": args.project_root,
     }
-
     try:
         if args.task and args.task.strip():
             print(run_agent(args.task, **options))
