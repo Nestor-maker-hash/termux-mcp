@@ -17,6 +17,14 @@ SPEC.loader.exec_module(BUILD_DEB)
 
 
 class AgentDebPackagingTests(unittest.TestCase):
+    def test_deb_contains_parent_directories_for_installed_modules(self):
+        data_tar, _ = BUILD_DEB.make_data_tar()
+        with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as archive:
+            names = {member.name for member in archive.getmembers() if member.isdir()}
+        self.assertIn("./data/data/com.termux/files/usr/lib/", names)
+        self.assertIn("./data/data/com.termux/files/usr/lib/termux-mcp/", names)
+        self.assertIn("./data/data/com.termux/files/usr/lib/termux-mcp/termux_mcp/", names)
+
     def test_deb_contains_termux_agent_launcher(self):
         data_tar, _ = BUILD_DEB.make_data_tar()
         with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as archive:

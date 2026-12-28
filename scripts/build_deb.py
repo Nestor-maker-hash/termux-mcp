@@ -74,6 +74,14 @@ def add_file(tar: tarfile.TarFile, name: str, path: pathlib.Path, mode: int = 0o
     add_bytes(tar, name, path.read_bytes(), mode)
 
 
+def add_directory(tar: tarfile.TarFile, name: str):
+    info = tarfile.TarInfo(name.rstrip("/") + "/")
+    info.type = tarfile.DIRTYPE
+    info.mode = 0o755
+    info.mtime = int(time.time())
+    tar.addfile(info)
+
+
 def make_control_tar(version: str, installed_size: int) -> bytes:
     desc = read_description()
     control = (
@@ -98,10 +106,30 @@ def make_data_tar():
     buf = io.BytesIO()
     total = 0
     with tarfile.open(fileobj=buf, mode="w") as tar:
+        source_paths = list(source_files())
+        directories = {
+            f"./{PACKAGE_ROOT}/bin",
+            f"./{PACKAGE_ROOT}/lib",
+            f"./{PACKAGE_ROOT}/lib/termux-mcp",
+            f"./{PACKAGE_ROOT}/lib/termux-mcp/termux_mcp",
+            f"./{PACKAGE_ROOT}/share",
+            f"./{PACKAGE_ROOT}/share/doc",
+            f"./{PACKAGE_ROOT}/share/doc/termux-mcp",
+        }
+        for path in source_paths:
+            relative_parent = path.relative_to(ROOT / "termux_mcp").parent
+            current = f"./{PACKAGE_ROOT}/lib/termux-mcp/termux_mcp"
+            for part in relative_parent.parts:
+                if part != ".":
+                    current += f"/{part}"
+                    directories.add(current)
+        for directory in sorted(directories, key=lambda value: (value.count("/"), value)):
+            add_directory(tar, directory)
+
         add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-mcp", LAUNCHER.encode(), 0o755)
         add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-agent", AGENT_LAUNCHER.encode(), 0o755)
         add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-native-mcp", NATIVE_MCP_LAUNCHER.encode(), 0o755)
-        for path in source_files():
+        for path in source_paths:
             rel = path.relative_to(ROOT / "termux_mcp").as_posix()
             data = path.read_bytes()
             total += len(data)
