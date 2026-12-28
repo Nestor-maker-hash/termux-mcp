@@ -1,0 +1,31 @@
+import importlib.util
+import io
+import tarfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    "termux_mcp_build_deb",
+    ROOT / "scripts" / "build_deb.py",
+)
+BUILD_DEB = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BUILD_DEB)
+
+
+class AgentDebPackagingTests(unittest.TestCase):
+    def test_deb_contains_termux_agent_launcher(self):
+        data_tar, _ = BUILD_DEB.make_data_tar()
+        with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as archive:
+            launcher = archive.extractfile("./usr/bin/termux-agent")
+            self.assertIsNotNone(launcher)
+            content = launcher.read().decode("utf-8")
+            self.assertIn("python -m termux_mcp.agent", content)
+
+    def test_agent_module_has_python_module_entry_point(self):
+        self.assertTrue((ROOT / "termux_mcp" / "agent" / "__main__.py").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
