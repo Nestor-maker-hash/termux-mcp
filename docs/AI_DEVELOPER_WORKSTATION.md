@@ -7,7 +7,9 @@ and returns the provider's final response.
 
 ## Quick start
 
-Install the project in the active Python environment, then configure a provider:
+The Termux Debian package installs both `termux-mcp` and `termux-agent`. For a
+source checkout, install the project in the active Python environment, then
+configure a provider:
 
 ```sh
 export TERMUX_AGENT_API_KEY="your-provider-key"
