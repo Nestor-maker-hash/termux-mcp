@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -75,9 +76,19 @@ class WorkJournal:
             pass
         return connection
 
+    @contextmanager
+    def _connection(self):
+        """Provide transaction semantics and always close the SQLite handle."""
+        connection = self._connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def start_session(self, project_root: str) -> str:
         session_id = uuid.uuid4().hex
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "INSERT INTO sessions(id, project_root, started_at) VALUES (?, ?, ?)",
                 (session_id, os.path.realpath(project_root), _utc_now()),
@@ -85,7 +96,7 @@ class WorkJournal:
         return session_id
 
     def finish_session(self, session_id: str) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "UPDATE sessions SET ended_at = ? WHERE id = ? AND ended_at IS NULL",
                 (_utc_now(), session_id),
@@ -93,7 +104,7 @@ class WorkJournal:
 
     def start_task(self, session_id: str, project_root: str, task: str) -> str:
         task_id = uuid.uuid4().hex
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 INSERT INTO tasks(
@@ -134,7 +145,7 @@ class WorkJournal:
                     "error": str(item.get("error", ""))[:500] if item.get("error") else None,
                 }
             )
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 UPDATE tasks
@@ -154,7 +165,7 @@ class WorkJournal:
 
     def recent_tasks(self, project_root: str, limit: int = 20) -> List[Dict[str, Any]]:
         limit = max(1, min(int(limit), 100))
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT task, started_at, finished_at, status, output, error,
