@@ -388,6 +388,68 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_run_digest_blocks_secret_file_reads(self):
+        class CommandClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = CommandClient()
+            provider = FakeProvider(
+                [ProviderResponse(tool_calls=[ToolCall("run_digest", {"cmd": "cat .env"})])]
+            )
+            agent = Agent(client, provider, allowed_tools=["run_digest"], project_root=root)
+            agent.connect()
+
+            with self.assertRaisesRegex(AgentError, "secret paths"):
+                agent.run("Read a secret file.")
+            self.assertEqual(client.tool_calls, [])
+
+    def test_run_digest_blocks_absolute_paths_outside_project(self):
+        class CommandClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = CommandClient()
+            provider = FakeProvider(
+                [
+                    ProviderResponse(
+                        tool_calls=[
+                            ToolCall(
+                                "run_digest",
+                                {"cmd": "python -c \"open('/etc/passwd').read()\""},
+                            )
+                        ]
+                    )
+                ]
+            )
+            agent = Agent(client, provider, allowed_tools=["run_digest"], project_root=root)
+            agent.connect()
+
+            with self.assertRaisesRegex(AgentError, "outside the configured project root"):
+                agent.run("Read a system file.")
+            self.assertEqual(client.tool_calls, [])
+
+    def test_run_digest_uses_project_root_for_safe_commands(self):
+        class CommandClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = CommandClient()
+            provider = FakeProvider(
+                [
+                    ProviderResponse(tool_calls=[ToolCall("run_digest", {"cmd": "npm test"})]),
+                    ProviderResponse(content="Tests completed."),
+                ]
+            )
+            agent = Agent(client, provider, allowed_tools=["run_digest"], project_root=root)
+            agent.connect()
+
+            self.assertEqual(agent.run("Run the tests."), "Tests completed.")
+            self.assertEqual(client.tool_calls[0][1]["cwd"], root)
+
     def test_model_cannot_self_approve_risky_command(self):
         class CommandClient(FakeMCPClient):
             def list_tools(self):
