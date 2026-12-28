@@ -188,22 +188,24 @@ def _run_recorded_task(
 
 def run_agent(task: str, **kwargs: Any) -> str:
     project_root = os.path.realpath(kwargs.get("project_root") or os.getcwd())
+    agent = _build_agent(**kwargs)
     journal = WorkJournal()
     session_id = journal.start_session(project_root)
-    agent = _build_agent(**kwargs)
     try:
         agent.connect()
         return _run_recorded_task(agent, journal, session_id, project_root, task)
     finally:
-        agent.close()
-        journal.finish_session(session_id)
+        try:
+            agent.close()
+        finally:
+            journal.finish_session(session_id)
 
 
 def run_interactive(**kwargs: Any) -> int:
     project_root = os.path.realpath(kwargs.get("project_root") or os.getcwd())
+    agent = _build_agent(**kwargs)
     journal = WorkJournal()
     session_id = journal.start_session(project_root)
-    agent = _build_agent(**kwargs)
     try:
         agent.connect()
         print("Termux agent connected. Type /clear to reset context or /exit to quit.")
@@ -232,8 +234,10 @@ def run_interactive(**kwargs: Any) -> int:
                 print("termux-agent: {}".format(exc), file=sys.stderr)
         return 0
     finally:
-        agent.close()
-        journal.finish_session(session_id)
+        try:
+            agent.close()
+        finally:
+            journal.finish_session(session_id)
 
 
 def _git_snapshot(project_root: str) -> str:
