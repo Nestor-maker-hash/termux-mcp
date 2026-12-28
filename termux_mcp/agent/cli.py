@@ -12,6 +12,13 @@ from .mcp_client import HTTPMCPClient, MCPClient
 from .providers import OpenAICompatibleProvider, ProviderError
 
 
+READ_ONLY_TOOLS = frozenset({
+    "ls", "read", "search", "project_profile", "file_find", "graph_query",
+    "shell_lint", "plan_check", "explain_cmd", "fix_lookup", "out_read",
+    "context_pack", "policy_get", "timeline", "metrics", "cap_list",
+})
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="termux-agent",
@@ -72,6 +79,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--allow-write",
+        action="store_true",
+        help="Expose write-capable MCP tools. The server's own safety gates still apply.",
+    )
+
+    parser.add_argument(
         "--max-iterations",
         type=int,
         default=20,
@@ -119,6 +132,7 @@ def run_agent(
     max_iterations: int = 20,
     timeout: int = 60,
     system_prompt: Optional[str] = None,
+    allow_write: bool = False,
 ) -> str:
     client = (
         HTTPMCPClient(
@@ -142,6 +156,7 @@ def run_agent(
         client,
         provider,
         max_iterations=max_iterations,
+        allowed_tools=None if allow_write else READ_ONLY_TOOLS,
     )
 
     try:
@@ -178,6 +193,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             max_iterations=args.max_iterations,
             timeout=args.timeout,
             system_prompt=args.system_prompt,
+            allow_write=args.allow_write,
         )
     except (AgentError, ProviderError, RuntimeError, ValueError) as exc:
         print("termux-agent: {}".format(exc), file=sys.stderr)
