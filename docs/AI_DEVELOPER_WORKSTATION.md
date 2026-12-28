@@ -36,12 +36,15 @@ project profiling, file discovery and reading, graph queries, command linting,
 and other inspection tools. The agent also checks nested calls through the
 upstream `smart` dispatcher against an explicit read-only allowlist.
 
-Write-capable tools are not exposed to the model unless the operator passes
-`--allow-write`. This flag is an explicit operator decision to expose the
-write-capable MCP tool catalogue; it does **not** disable or bypass the
-upstream kernel, policy checks, risk assessment, snapshots, or confirmation
-requirements. Keep the MCP server's own authentication and policy controls
-enabled.
+By default, the agent cannot modify files or run commands. Passing
+`--allow-write` exposes only recoverable `file_edit` operations and the
+upstream `run_digest` command tool. The agent refuses model-supplied
+`confirmed: true`; risky commands must go through the upstream MCP approval
+workflow. Destructive file operations, Git pushes, and deployments remain
+unavailable in this initial integration. This flag does **not** disable or
+bypass the upstream kernel, policy checks, risk assessment, snapshots, or
+confirmation requirements. Keep the MCP server's own authentication and policy
+controls enabled.
 
 The allowlist is enforced again immediately before a tool call, so a provider
 cannot bypass the advertised tool list by returning an unexpected tool name.
