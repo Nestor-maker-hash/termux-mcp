@@ -45,7 +45,7 @@ WRITE_ENABLED_SMART_TOOLS = READ_ONLY_SMART_TOOLS | frozenset({"file_edit"})
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="termux-agent",
-        description="Run a tool-using AI agent through Termux MCP.",
+        description="Run one Termux MCP task or start an interactive AI developer session.",
     )
 
     parser.add_argument(
