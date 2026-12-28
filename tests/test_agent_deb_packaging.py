@@ -30,8 +30,7 @@ class AgentDebPackagingTests(unittest.TestCase):
             [sys.executable, "-m", "termux_mcp.agent", "--help"],
             cwd=str(ROOT),
             capture_output=True,
-            text=True,
-            errors="replace",
+            text=True, errors="replace",
             timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
