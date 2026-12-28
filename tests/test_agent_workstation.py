@@ -368,6 +368,37 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_model_cannot_self_approve_risky_command(self):
+        class CommandClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "run_digest", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = CommandClient()
+            provider = FakeProvider(
+                [
+                    ProviderResponse(
+                        tool_calls=[
+                            ToolCall(
+                                "run_digest",
+                                {"cmd": "rm -rf build", "confirmed": True},
+                            )
+                        ]
+                    )
+                ]
+            )
+            agent = Agent(
+                client,
+                provider,
+                allowed_tools=["run_digest"],
+                project_root=root,
+            )
+            agent.connect()
+
+            with self.assertRaisesRegex(AgentError, "cannot self-approve"):
+                agent.run("Run a risky command.")
+            self.assertEqual(client.tool_calls, [])
+
     def test_project_profile_defaults_to_configured_root(self):
         class SmartClient(FakeMCPClient):
             def list_tools(self):
