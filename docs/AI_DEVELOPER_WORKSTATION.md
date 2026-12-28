@@ -7,7 +7,7 @@ and returns the provider's final response.
 
 ## Quick start
 
-The Termux Debian package installs both `termux-mcp` and `termux-agent`. For a
+The Termux Debian package installs `termux-mcp`, `termux-native-mcp`, and `termux-agent`. The agent's default stdio transport launches `termux-native-mcp`, so this launcher is required for the packaged agent to connect to the MCP server. For a
 source checkout, install the project in the active Python environment, then
 configure a provider:
 

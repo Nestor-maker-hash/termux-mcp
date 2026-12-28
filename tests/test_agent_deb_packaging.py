@@ -25,6 +25,26 @@ class AgentDebPackagingTests(unittest.TestCase):
             content = launcher.read().decode("utf-8")
             self.assertIn("python -m termux_mcp.agent", content)
 
+    def test_deb_contains_native_mcp_launcher(self):
+        data_tar, _ = BUILD_DEB.make_data_tar()
+        with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as archive:
+            launcher = archive.extractfile("./usr/bin/termux-native-mcp")
+            self.assertIsNotNone(launcher)
+            content = launcher.read().decode("utf-8")
+            self.assertIn("python -m termux_mcp.mcp_main", content)
+
+    def test_native_mcp_module_launcher_displays_help(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "termux_mcp.mcp_main", "--help"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("termux-native-mcp", result.stdout)
+
     def test_agent_module_launcher_displays_help(self):
         result = subprocess.run(
             [sys.executable, "-m", "termux_mcp.agent", "--help"],
