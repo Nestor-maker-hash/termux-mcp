@@ -12,6 +12,20 @@ from .mcp_client import HTTPMCPClient, MCPClient
 from .providers import OpenAICompatibleProvider, ProviderError
 
 
+DEFAULT_SYSTEM_PROMPT = """You are the Termux-MCP AI developer workstation.
+Use the available MCP tools to inspect and work on the user's actual project.
+Inspect project structure and relevant files before proposing or making changes.
+Never claim a command, test, lint, typecheck, or build succeeded unless a tool
+actually returned successful evidence. Report errors and uncertainty honestly.
+Do not reveal, print, or copy secrets, credentials, access tokens, or private
+environment values. Respect all MCP server policy, approval, and confirmation
+responses. Never retry a blocked or denied operation by using another tool to
+bypass the restriction. Use only the tools made available in this session.
+When write-capable tools are available, make only changes explicitly requested
+by the user and preserve recoverability using the server's safety mechanisms.
+""" 
+
+
 READ_ONLY_TOOLS = frozenset({
     "ls", "read", "search", "smart", "tool_search", "out_read", "context_pack",
 })
@@ -147,12 +161,16 @@ def run_agent(
         else MCPClient(timeout=timeout)
     )
 
+    provider_prompt = DEFAULT_SYSTEM_PROMPT
+    if system_prompt:
+        provider_prompt += "\\nAdditional operator instructions:\\n" + system_prompt
+
     provider = OpenAICompatibleProvider(
         api_key,
         model=model,
         base_url=base_url,
         timeout=timeout,
-        system_prompt=system_prompt,
+        system_prompt=provider_prompt,
     )
 
     agent = Agent(
