@@ -306,6 +306,9 @@ class Agent:
                 "Content-wide file search is disabled in the default safe mode."
             )
 
+        if nested_name == "run_digest" and not params.get("cwd"):
+            params["cwd"] = self.project_root
+
         path_keys = ("path", "file", "src", "dest", "target", "root", "dir", "cwd")
         path_values = [
             (key, params.get(key))
