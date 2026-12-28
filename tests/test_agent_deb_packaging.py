@@ -1,5 +1,7 @@
 import importlib.util
 import io
+import subprocess
+import sys
 import tarfile
 import unittest
 from pathlib import Path
@@ -22,6 +24,18 @@ class AgentDebPackagingTests(unittest.TestCase):
             self.assertIsNotNone(launcher)
             content = launcher.read().decode("utf-8")
             self.assertIn("python -m termux_mcp.agent", content)
+
+    def test_agent_module_launcher_displays_help(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "termux_mcp.agent", "--help"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("termux-agent", result.stdout)
 
     def test_agent_module_has_python_module_entry_point(self):
         self.assertTrue((ROOT / "termux_mcp" / "agent" / "__main__.py").is_file())
