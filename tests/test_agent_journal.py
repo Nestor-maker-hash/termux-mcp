@@ -48,7 +48,6 @@ class WorkJournalTests(unittest.TestCase):
             ])
             self.assertEqual(journal.recent_tasks(other), [])
 
-            raw = Path(db).read_text(errors="ignore") if False else ""
             self.assertEqual(rows[2]["tool_trace"][0]["name"], "read")
             self.assertNotIn("must not be stored", json.dumps(rows))
 
