@@ -120,6 +120,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--max-tool-calls",
+        type=int,
+        default=40,
+        help="Maximum MCP tool calls allowed in one task.",
+    )
+
+    parser.add_argument(
         "--timeout",
         type=int,
         default=60,
@@ -158,6 +165,7 @@ def run_agent(
     mcp_url: str = "http://127.0.0.1:8081/mcp",
     mcp_token: Optional[str] = None,
     max_iterations: int = 20,
+    max_tool_calls: int = 40,
     timeout: int = 60,
     system_prompt: Optional[str] = None,
     allow_write: bool = False,
@@ -190,6 +198,7 @@ def run_agent(
         client,
         provider,
         max_iterations=max_iterations,
+        max_tool_calls=max_tool_calls,
         allowed_tools=WRITE_ENABLED_TOOLS if allow_write else READ_ONLY_TOOLS,
         allowed_smart_tools=(
             WRITE_ENABLED_SMART_TOOLS if allow_write else READ_ONLY_SMART_TOOLS
@@ -229,6 +238,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             mcp_url=args.mcp_url,
             mcp_token=args.mcp_token,
             max_iterations=args.max_iterations,
+            max_tool_calls=args.max_tool_calls,
             timeout=args.timeout,
             system_prompt=args.system_prompt,
             allow_write=args.allow_write,
