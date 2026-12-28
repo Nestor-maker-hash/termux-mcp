@@ -9,6 +9,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREFIX = "/data/data/com.termux/files/usr"
 LIBDIR = f"{PREFIX}/lib/termux-mcp"
+PACKAGE_ROOT = PREFIX.lstrip("/")
 
 LAUNCHER = f"""#!{PREFIX}/bin/sh
 exec python -m termux_mcp "$@"
@@ -97,15 +98,15 @@ def make_data_tar():
     buf = io.BytesIO()
     total = 0
     with tarfile.open(fileobj=buf, mode="w") as tar:
-        add_bytes(tar, "./bin/termux-mcp", LAUNCHER.encode(), 0o755)
-        add_bytes(tar, "./bin/termux-agent", AGENT_LAUNCHER.encode(), 0o755)
-        add_bytes(tar, "./bin/termux-native-mcp", NATIVE_MCP_LAUNCHER.encode(), 0o755)
+        add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-mcp", LAUNCHER.encode(), 0o755)
+        add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-agent", AGENT_LAUNCHER.encode(), 0o755)
+        add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-native-mcp", NATIVE_MCP_LAUNCHER.encode(), 0o755)
         for path in source_files():
             rel = path.relative_to(ROOT / "termux_mcp").as_posix()
             data = path.read_bytes()
             total += len(data)
-            add_bytes(tar, f"./lib/termux-mcp/termux_mcp/{rel}", data)
-        add_file(tar, "./share/doc/termux-mcp/copyright", ROOT / "LICENSE")
+            add_bytes(tar, f"./{PACKAGE_ROOT}/lib/termux-mcp/termux_mcp/{rel}", data)
+        add_file(tar, f"./{PACKAGE_ROOT}/share/doc/termux-mcp/copyright", ROOT / "LICENSE")
     return buf.getvalue(), total
 
 
