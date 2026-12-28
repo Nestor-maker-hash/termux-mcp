@@ -19,6 +19,11 @@ class AgentCLITests(unittest.TestCase):
         self.assertFalse(args.allow_write)
         self.assertEqual(args.max_tool_calls, 40)
 
+    def test_report_mode_does_not_require_a_task(self):
+        args = build_parser().parse_args(["--report", "--report-limit", "5"])
+        self.assertTrue(args.report)
+        self.assertEqual(args.report_limit, 5)
+
     def test_default_allowlist_exposes_only_read_only_smart_tools(self):
         self.assertIn("smart", READ_ONLY_TOOLS)
         self.assertIn("tool_search", READ_ONLY_TOOLS)
