@@ -40,8 +40,8 @@ By default, the agent cannot modify files or run commands. Passing
 `--allow-write` exposes only recoverable `file_edit` operations and the
 upstream `run_digest` command tool. The agent refuses model-supplied
 `confirmed: true`; risky commands must go through the upstream MCP approval
-workflow. Destructive file operations, Git pushes, and deployments remain
-unavailable in this initial integration. This flag does **not** disable or
+workflow. Destructive file operations, Git mutations (including add/commit/push), package
+publishing, and production deployments remain blocked in this initial integration. This flag does **not** disable or
 bypass the upstream kernel, policy checks, risk assessment, snapshots, or
 confirmation requirements. Keep the MCP server's own authentication and policy
 controls enabled.
