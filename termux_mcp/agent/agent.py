@@ -319,7 +319,7 @@ class Agent:
             return
 
         sensitive_pattern = re.compile(
-            r"""(?i)(?:^|[\s"'=])(?:\.env(?:[.\w-]+)?|\.ssh|\.aws|\.git|\.gnupg|\.config|\.kube|\.docker|\.gcloud|\.vercel|\.npmrc|\.pypirc|\.netrc|credentials\.json|service-account\.json)(?=$|[\s"'/ :])"""
+            r"""(?i)(?:^|[\s"'=/])(?:\.env(?:[.\w-]+)?|\.ssh|\.aws|\.git|\.gnupg|\.config|\.kube|\.docker|\.gcloud|\.vercel|\.npmrc|\.pypirc|\.netrc|credentials\.json|service-account\.json)(?=$|[\s"'/ :])"""
         )
         if sensitive_pattern.search(command):
             raise AgentError("Commands that access common secret paths are blocked.")
