@@ -360,8 +360,9 @@ class AgentTests(unittest.TestCase):
         agent.clear_history()
         self.assertEqual(agent.run("Start over."), "Fresh conversation.")
         third_messages = provider.calls[2]["messages"]
-        self.assertEqual(len(third_messages), 1)
+        self.assertEqual(len(third_messages), 2)
         self.assertEqual(third_messages[0]["content"], "Start over.")
+        self.assertEqual(third_messages[1]["content"], "Fresh conversation.")
 
     def test_total_tool_call_limit_applies_within_one_response(self):
         client = FakeMCPClient()
