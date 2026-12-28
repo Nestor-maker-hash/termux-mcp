@@ -74,11 +74,7 @@ class MCPClientTests(unittest.TestCase):
     def test_transports_share_interface(self):
         clients = [
             MCPClient(),
-            HTTPMCPClient(
-                "http://127.0.0.1:{}/mcp".format(
-                    HTTPMCPClientTests.port
-                )
-            ),
+            HTTPMCPClient("http://127.0.0.1:8081/mcp"),
         ]
 
         for client in clients:
