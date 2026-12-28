@@ -228,7 +228,10 @@ class Agent:
         if tool_name == "smart":
             nested_name = str(arguments.get("tool", ""))
             nested = arguments.get("params")
-            params = nested if isinstance(nested, dict) else {}
+            if not isinstance(nested, dict):
+                nested = {}
+                arguments["params"] = nested
+            params = nested
 
         path_tools = {
             "ls", "read", "write", "delete", "mkdir", "move", "copy",
