@@ -319,15 +319,12 @@ class Agent:
             return
 
         sensitive_pattern = re.compile(
-            r"""(?i)(?:^|[\\s"'=])(?:\\.?env(?:[.\\w-]+)?|\\.ssh|\\.aws|\\.git|"
-            r"\\.gnupg|\\.config|\\.kube|\\.docker|\\.gcloud|\\.vercel|"
-            r"\\.npmrc|\\.pypirc|\\.netrc|credentials\\.json|service-account\\.json)"
-            r"""(?=$|[\\s"'/:])"""
+            r"""(?i)(?:^|[\s"'=])(?:\.env(?:[.\w-]+)?|\.ssh|\.aws|\.git|\.gnupg|\.config|\.kube|\.docker|\.gcloud|\.vercel|\.npmrc|\.pypirc|\.netrc|credentials\.json|service-account\.json)(?=$|[\s"'/ :])"""
         )
         if sensitive_pattern.search(command):
             raise AgentError("Commands that access common secret paths are blocked.")
 
-        if re.search(r"(?i)\\$HOME(?:/|\\b)|~[/\\\\]", command):
+        if re.search(r"(?i)\$HOME(?:/|\b)|~[/\\]", command):
             raise AgentError(
                 "Commands using home-relative paths are blocked outside the configured project scope."
             )
@@ -340,7 +337,7 @@ class Agent:
         candidates = []
         for token in tokens:
             candidate = token.split("=", 1)[-1] if "=" in token else token
-            if candidate in ("..", "../", "..\\\\"):
+            if candidate in ("..", "../", "..\\"):
                 raise AgentError("Parent-directory traversal in commands is blocked.")
             if candidate.startswith(("/", "~", "./", "../")):
                 candidates.append(candidate)
