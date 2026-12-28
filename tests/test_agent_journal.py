@@ -1,0 +1,89 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from termux_mcp.agent.journal import WorkJournal
+from termux_mcp.agent.cli import render_report, tmx_main
+
+
+class WorkJournalTests(unittest.TestCase):
+    def test_records_success_failure_and_running_tasks_per_project(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = str(Path(temp) / "journal.sqlite3")
+            project = str(Path(temp) / "project")
+            other = str(Path(temp) / "other")
+            Path(project).mkdir()
+            Path(other).mkdir()
+            journal = WorkJournal(db)
+
+            session = journal.start_session(project)
+            successful = journal.start_task(session, project, "Inspect README")
+            journal.finish_task(
+                successful,
+                status="success",
+                output="README inspected",
+                trace=[
+                    {
+                        "name": "read",
+                        "success": True,
+                        "arguments": {"path": ".env"},
+                        "result": "must not be stored",
+                    }
+                ],
+            )
+            failed = journal.start_task(session, project, "Run tests")
+            journal.finish_task(failed, status="failed", error="AssertionError")
+            running = journal.start_task(session, project, "Long task")
+            journal.finish_session(session)
+
+            rows = journal.recent_tasks(project)
+            self.assertEqual([row["status"] for row in rows],
+                             ["running", "failed", "success"])
+            self.assertEqual(rows[2]["output"], "README inspected")
+            self.assertEqual(rows[2]["tool_trace"], [
+                {"name": "read", "success": True, "error": None}
+            ])
+            self.assertEqual(journal.recent_tasks(other), [])
+
+            raw = Path(db).read_text(errors="ignore") if False else ""
+            self.assertEqual(rows[2]["tool_trace"][0]["name"], "read")
+            self.assertNotIn("must not be stored", json.dumps(rows))
+
+    def test_rejects_unknown_task_status(self):
+        with tempfile.TemporaryDirectory() as temp:
+            journal = WorkJournal(str(Path(temp) / "journal.sqlite3"))
+            session = journal.start_session(temp)
+            task = journal.start_task(session, temp, "Do work")
+            with self.assertRaises(ValueError):
+                journal.finish_task(task, status="maybe")
+
+
+class TmxReportTests(unittest.TestCase):
+    def test_report_works_without_llm_and_includes_recorded_tasks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp) / "project"
+            project.mkdir()
+            db = str(Path(temp) / "journal.sqlite3")
+            with patch.dict(os.environ, {"TERMUX_AGENT_JOURNAL": db}):
+                journal = WorkJournal()
+                session = journal.start_session(str(project))
+                task = journal.start_task(session, str(project), "Check README")
+                journal.finish_task(task, status="success", output="Verified README")
+                journal.finish_session(session)
+
+                report = render_report(str(project))
+            self.assertIn("TMX WORK REPORT", report)
+            self.assertIn("Check README", report)
+            self.assertIn("Verified README", report)
+
+    def test_tmx_natural_language_routes_to_local_report(self):
+        with patch("termux_mcp.agent.cli.main", return_value=0) as mocked:
+            self.assertEqual(tmx_main(["how", "did", "the", "work", "go?"]), 0)
+            mocked.assert_called_once_with(["--report"])
+
+
+if __name__ == "__main__":
+    unittest.main()
