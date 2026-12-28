@@ -42,41 +42,58 @@ class WorkJournal:
             # tmx processes may initialize or read the journal concurrently.
             connection.execute("PRAGMA busy_timeout = 15000")
             connection.execute("PRAGMA foreign_keys = ON")
-            # Acquire the writer lock before schema checks/DDL so concurrent
-            # first-time startup cannot interleave partial initialization.
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS sessions (
-                    id TEXT PRIMARY KEY,
-                    project_root TEXT NOT NULL,
-                    started_at TEXT NOT NULL,
-                    ended_at TEXT
+            # Existing journals need no schema write lock. Only acquire the
+            # writer lock when one or more schema objects are missing; this
+            # keeps report/read connections from contending with active writers.
+            schema_objects = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type IN ('table', 'index')"
+                ).fetchall()
+            }
+            required_objects = {
+                "sessions",
+                "tasks",
+                "idx_tasks_project_started",
+            }
+            if not required_objects.issubset(schema_objects):
+                # Serialize first-time or incomplete schema initialization.
+                # IF NOT EXISTS remains safe if another process initialized it
+                # after our schema_objects snapshot.
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS sessions (
+                        id TEXT PRIMARY KEY,
+                        project_root TEXT NOT NULL,
+                        started_at TEXT NOT NULL,
+                        ended_at TEXT
+                    )
+                    """
                 )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS tasks (
-                    id TEXT PRIMARY KEY,
-                    session_id TEXT,
-                    project_root TEXT NOT NULL,
-                    task TEXT NOT NULL,
-                    started_at TEXT NOT NULL,
-                    finished_at TEXT,
-                    status TEXT NOT NULL,
-                    output TEXT,
-                    error TEXT,
-                    tool_trace_json TEXT NOT NULL DEFAULT '[]',
-                    FOREIGN KEY(session_id) REFERENCES sessions(id)
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS tasks (
+                        id TEXT PRIMARY KEY,
+                        session_id TEXT,
+                        project_root TEXT NOT NULL,
+                        task TEXT NOT NULL,
+                        started_at TEXT NOT NULL,
+                        finished_at TEXT,
+                        status TEXT NOT NULL,
+                        output TEXT,
+                        error TEXT,
+                        tool_trace_json TEXT NOT NULL DEFAULT '[]',
+                        FOREIGN KEY(session_id) REFERENCES sessions(id)
+                    )
+                    """
                 )
-                """
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_tasks_project_started "
-                "ON tasks(project_root, started_at DESC)"
-            )
-            connection.commit()
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_tasks_project_started "
+                    "ON tasks(project_root, started_at DESC)"
+                )
+                connection.commit()
             try:
                 os.chmod(str(self.path), 0o600)
             except OSError:
