@@ -19,6 +19,10 @@ AGENT_LAUNCHER = f"""#!{PREFIX}/bin/sh
 exec python -m termux_mcp.agent "$@"
 """
 
+TMX_LAUNCHER = f"""#!{PREFIX}/bin/sh
+exec python -c 'from termux_mcp.agent.cli import tmx_main; raise SystemExit(tmx_main())' "$@"
+"""
+
 NATIVE_MCP_LAUNCHER = f"""#!{PREFIX}/bin/sh
 exec python -m termux_mcp.mcp_main "$@"
 """
@@ -128,6 +132,7 @@ def make_data_tar():
 
         add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-mcp", LAUNCHER.encode(), 0o755)
         add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-agent", AGENT_LAUNCHER.encode(), 0o755)
+        add_bytes(tar, f"./{PACKAGE_ROOT}/bin/tmx", TMX_LAUNCHER.encode(), 0o755)
         add_bytes(tar, f"./{PACKAGE_ROOT}/bin/termux-native-mcp", NATIVE_MCP_LAUNCHER.encode(), 0o755)
         for path in source_paths:
             rel = path.relative_to(ROOT / "termux_mcp").as_posix()
@@ -215,6 +220,7 @@ def main() -> None:
     print(f"  installs to    : {LIBDIR}")
     print(f"  launcher       : {PREFIX}/bin/termux-mcp")
     print(f"  agent launcher : {PREFIX}/bin/termux-agent")
+    print(f"  tmx launcher   : {PREFIX}/bin/tmx")
     print(f"  native MCP     : {PREFIX}/bin/termux-native-mcp")
     print("  regenerated    : Packages, Packages.gz, Release")
 
