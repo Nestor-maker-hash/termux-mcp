@@ -47,7 +47,8 @@ The allowlist is enforced again immediately before a tool call, so a provider
 cannot bypass the advertised tool list by returning an unexpected tool name.
 
 The CLI also scopes file-oriented tools to the configured project root
-(default: the directory from which `termux-agent` is launched). Path traversal,
+(default: the directory from which `termux-agent` is launched; override with
+`--project-root`). Path traversal,
 symlink escapes, common credential directories, and `.env` files are blocked.
 Content-wide indexed file search is disabled in default safe mode; the agent can
 locate files by name and read selected project files instead.
