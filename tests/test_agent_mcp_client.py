@@ -136,8 +136,8 @@ class HTTPMCPClientTests(unittest.TestCase):
             names = {tool["name"] for tool in tools}
 
             self.assertIn("run", names)
-            self.assertIn("inspect_project", names)
-            self.assertIn("edit_project", names)
+            self.assertIn("smart", names)
+            self.assertIn("tool_search", names)
         finally:
             client.close()
 
