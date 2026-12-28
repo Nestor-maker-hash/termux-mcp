@@ -13,9 +13,12 @@ from .providers import OpenAICompatibleProvider, ProviderError
 
 
 READ_ONLY_TOOLS = frozenset({
-    "ls", "read", "search", "project_profile", "file_find", "graph_query",
-    "shell_lint", "plan_check", "explain_cmd", "fix_lookup", "out_read",
-    "context_pack", "policy_get", "timeline", "metrics", "cap_list",
+    "ls", "read", "search", "smart", "tool_search", "out_read", "context_pack",
+})
+
+READ_ONLY_SMART_TOOLS = frozenset({
+    "project_profile", "file_find", "graph_query", "shell_lint", "plan_check",
+    "explain_cmd", "fix_lookup", "policy_get", "timeline", "metrics", "cap_list",
 })
 
 
@@ -157,6 +160,7 @@ def run_agent(
         provider,
         max_iterations=max_iterations,
         allowed_tools=None if allow_write else READ_ONLY_TOOLS,
+        allowed_smart_tools=None if allow_write else READ_ONLY_SMART_TOOLS,
     )
 
     try:
