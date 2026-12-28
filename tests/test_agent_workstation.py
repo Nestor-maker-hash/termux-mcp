@@ -434,6 +434,29 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(agent.run("Hello."), "No tools needed.")
         self.assertEqual(provider.calls[0]["tools"], [])
 
+    def test_mcp_error_result_is_recorded_as_failed_tool_call(self):
+        class ErrorClient(FakeMCPClient):
+            def call_tool(self, name, arguments=None):
+                self.tool_calls.append((name, arguments or {}))
+                return {
+                    "isError": True,
+                    "content": [{"type": "text", "text": "permission denied"}],
+                }
+
+        client = ErrorClient()
+        provider = FakeProvider(
+            [
+                ProviderResponse(tool_calls=[ToolCall("echo", {"text": "x"})]),
+                ProviderResponse(content="I cannot perform that action."),
+            ]
+        )
+        agent = Agent(client, provider)
+        agent.connect()
+
+        self.assertEqual(agent.run("Try a tool."), "I cannot perform that action.")
+        self.assertFalse(agent.last_run_trace[0]["success"])
+        self.assertEqual(agent.last_run_trace[0]["error"], "permission denied")
+
     def test_disallowed_tool_call_is_rejected_before_mcp_invocation(self):
         client = FakeMCPClient()
         provider = FakeProvider(
