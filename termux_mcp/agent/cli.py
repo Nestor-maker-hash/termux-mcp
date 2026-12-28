@@ -343,5 +343,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 1
 
 
+def tmx_main(argv: Optional[Sequence[str]] = None) -> int:
+    """Friendly tmx entry point with natural-language shortcuts for local reports."""
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if not arguments:
+        return main([])
+    if arguments in (["report"], ["status"], ["today"]):
+        return main(["--report"])
+    query = " ".join(arguments).strip().lower()
+    report_phrases = (
+        "how did the work go",
+        "how has the work been going",
+        "what did we work on",
+        "what did we do today",
+        "show my progress",
+        "show the work report",
+        "progress report",
+        "work report",
+    )
+    if any(phrase in query for phrase in report_phrases):
+        return main(["--report"])
+    return main(arguments)
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
