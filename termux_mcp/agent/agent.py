@@ -55,6 +55,7 @@ class Agent:
         *,
         max_iterations: int = 20,
         max_tool_calls: int = 40,
+        max_history_messages: int = 100,
         allowed_tools: Optional[Sequence[str]] = None,
         allowed_smart_tools: Optional[Sequence[str]] = None,
         project_root: Optional[str] = None,
@@ -63,11 +64,16 @@ class Agent:
             raise ValueError("max_iterations must be at least 1.")
         if max_tool_calls < 1:
             raise ValueError("max_tool_calls must be at least 1.")
+        if max_history_messages < 2:
+            raise ValueError("max_history_messages must be at least 2.")
 
         self.client = client
         self.provider = provider
         self.max_iterations = max_iterations
         self.max_tool_calls = max_tool_calls
+        self.max_history_messages = max_history_messages
+        self._conversation_messages: List[Dict[str, Any]] = []
+        self._tool_call_sequence = 0
         self.allowed_tools = (
             frozenset(str(name) for name in allowed_tools)
             if allowed_tools is not None else None
@@ -114,12 +120,13 @@ class Agent:
         if self._tools is None:
             self._tools = self._filter_tools(self.client.list_tools())
 
-        messages: List[Dict[str, Any]] = [
+        messages: List[Dict[str, Any]] = list(self._conversation_messages)
+        messages.append(
             {
                 "role": "user",
                 "content": task,
             }
-        ]
+        )
 
         for _ in range(self.max_iterations):
             response = self.provider.complete(
@@ -129,9 +136,10 @@ class Agent:
 
             if response.tool_calls:
                 call_ids = [
-                    call.id or "call_{}".format(len(self.last_run_trace) + index + 1)
+                    call.id or "call_{}".format(self._tool_call_sequence + index + 1)
                     for index, call in enumerate(response.tool_calls)
                 ]
+                self._tool_call_sequence += len(response.tool_calls)
                 assistant_message: Dict[str, Any] = {
                     "role": "assistant",
                     "content": response.content,
@@ -223,6 +231,13 @@ class Agent:
                 continue
 
             if response.content is not None:
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": response.content,
+                    }
+                )
+                self._conversation_messages = self._trim_history(messages)
                 return response.content
 
             raise AgentError(
@@ -234,6 +249,29 @@ class Agent:
                 self.max_iterations
             )
         )
+
+    def clear_history(self) -> None:
+        """Clear conversation context and reset generated tool-call IDs."""
+        self._conversation_messages = []
+        self._tool_call_sequence = 0
+
+    def _trim_history(
+        self,
+        messages: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        if len(messages) <= self.max_history_messages:
+            return list(messages)
+
+        cutoff = len(messages) - self.max_history_messages
+        user_indices = [
+            index for index, message in enumerate(messages)
+            if message.get("role") == "user"
+        ]
+        start = next(
+            (index for index in user_indices if index >= cutoff),
+            user_indices[-1] if user_indices else cutoff,
+        )
+        return list(messages[start:])
 
     def _validate_project_paths(self, tool_name: str, arguments: Dict[str, Any]) -> None:
         if self.project_root is None:
