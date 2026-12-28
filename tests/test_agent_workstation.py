@@ -416,11 +416,11 @@ class AgentTests(unittest.TestCase):
 
         self.assertEqual(agent.run("Run two steps."), "Finished.")
         first_id = provider.calls[1]["messages"][1]["tool_calls"][0]["id"]
-        second_assistant = next(
+        assistant_messages = [
             message for message in provider.calls[2]["messages"]
             if message.get("tool_calls")
-        )
-        second_id = second_assistant["tool_calls"][0]["id"]
+        ]
+        second_id = assistant_messages[-1]["tool_calls"][0]["id"]
         self.assertNotEqual(first_id, second_id)
 
     def test_allowed_tools_filters_discovery(self):
