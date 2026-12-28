@@ -84,6 +84,14 @@ class MCPClientTests(unittest.TestCase):
         for client in clients:
             self.assertIsInstance(client, MCPTransport)
 
+    def test_stdio_request_times_out(self):
+        client = MCPClient(
+            command=[sys.executable, "-c", "import time; time.sleep(5)"],
+            timeout=0.1,
+        )
+        with self.assertRaisesRegex(MCPClientError, "Timed out"):
+            client.connect()
+
     def test_not_connected(self):
         client = MCPClient()
 
