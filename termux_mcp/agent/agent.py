@@ -51,6 +51,7 @@ class Agent:
         provider: AgentProvider,
         *,
         max_iterations: int = 20,
+        allowed_tools: Optional[Sequence[str]] = None,
     ) -> None:
         if max_iterations < 1:
             raise ValueError("max_iterations must be at least 1.")
@@ -72,7 +73,7 @@ class Agent:
     def connect(self) -> Dict[str, Any]:
         """Connect to MCP and discover available tools."""
         result = self.client.connect()
-        self._tools = self.client.list_tools()
+        self._tools = self._filter_tools(self.client.list_tools())
         return result
 
     def close(self) -> None:
@@ -91,7 +92,7 @@ class Agent:
             raise AgentError("Agent is not connected.")
 
         if self._tools is None:
-            self._tools = self.client.list_tools()
+            self._tools = self._filter_tools(self.client.list_tools())
 
         messages: List[Dict[str, Any]] = [
             {
@@ -146,6 +147,10 @@ class Agent:
                     }
 
                     try:
+                        if self.allowed_tools is not None and call.name not in self.allowed_tools:
+                            raise AgentError(
+                                "Tool {!r} is not enabled for this agent session.".format(call.name)
+                            )
                         result = self.client.call_tool(
                             call.name,
                             call.arguments,
@@ -183,6 +188,11 @@ class Agent:
                 self.max_iterations
             )
         )
+
+    def _filter_tools(self, tools: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        if self.allowed_tools is None:
+            return list(tools)
+        return [tool for tool in tools if tool.get("name") in self.allowed_tools]
 
     @staticmethod
     def _tool_result_text(result: Dict[str, Any]) -> str:
