@@ -366,6 +366,42 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_disallowed_nested_smart_tool_is_rejected(self):
+        class SmartClient(FakeMCPClient):
+            def list_tools(self):
+                return [
+                    {
+                        "name": "smart",
+                        "description": "Dispatch a smart tool.",
+                        "inputSchema": {"type": "object"},
+                    }
+                ]
+
+        client = SmartClient()
+        provider = FakeProvider(
+            [
+                ProviderResponse(
+                    tool_calls=[
+                        ToolCall(
+                            "smart",
+                            {"tool": "file_edit", "params": {"path": "x"}},
+                        )
+                    ]
+                )
+            ]
+        )
+        agent = Agent(
+            client,
+            provider,
+            allowed_tools=["smart"],
+            allowed_smart_tools=["project_profile", "file_find"],
+        )
+
+        agent.connect()
+        with self.assertRaises(AgentError):
+            agent.run("Attempt a write through smart.")
+        self.assertEqual(client.tool_calls, [])
+
     def test_fallback_tool_call_ids_are_unique_across_iterations(self):
         client = FakeMCPClient()
         provider = FakeProvider(
