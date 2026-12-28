@@ -366,5 +366,35 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_allowed_tools_filters_discovery(self):
+        client = FakeMCPClient()
+        provider = FakeProvider([ProviderResponse(content="No tools needed.")])
+
+        agent = Agent(client, provider, allowed_tools=[])
+
+        agent.connect()
+        self.assertEqual(agent.tools, [])
+        self.assertEqual(agent.run("Hello."), "No tools needed.")
+        self.assertEqual(provider.calls[0]["tools"], [])
+
+    def test_disallowed_tool_call_is_rejected_before_mcp_invocation(self):
+        client = FakeMCPClient()
+        provider = FakeProvider(
+            [
+                ProviderResponse(
+                    tool_calls=[ToolCall("echo", {"text": "blocked"})]
+                )
+            ]
+        )
+        agent = Agent(client, provider, allowed_tools=["read"])
+
+        agent.connect()
+        with self.assertRaises(AgentError):
+            agent.run("Try to call a disallowed tool.")
+
+        self.assertEqual(client.tool_calls, [])
+        self.assertFalse(agent.last_run_trace[0]["success"])
+
+
 if __name__ == "__main__":
     unittest.main()
