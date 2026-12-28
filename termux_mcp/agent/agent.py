@@ -52,6 +52,7 @@ class Agent:
         *,
         max_iterations: int = 20,
         allowed_tools: Optional[Sequence[str]] = None,
+        allowed_smart_tools: Optional[Sequence[str]] = None,
     ) -> None:
         if max_iterations < 1:
             raise ValueError("max_iterations must be at least 1.")
@@ -62,6 +63,10 @@ class Agent:
         self.allowed_tools = (
             frozenset(str(name) for name in allowed_tools)
             if allowed_tools is not None else None
+        )
+        self.allowed_smart_tools = (
+            frozenset(str(name) for name in allowed_smart_tools)
+            if allowed_smart_tools is not None else None
         )
 
         self._tools: Optional[List[Dict[str, Any]]] = None
@@ -159,6 +164,12 @@ class Agent:
                             raise AgentError(
                                 "Tool {!r} is not enabled for this agent session.".format(call.name)
                             )
+                        if call.name == "smart" and self.allowed_smart_tools is not None:
+                            nested_name = str(call.arguments.get("tool", ""))
+                            if nested_name not in self.allowed_smart_tools:
+                                raise AgentError(
+                                    "Smart tool {!r} is not enabled for this agent session.".format(nested_name)
+                                )
                         result = self.client.call_tool(
                             call.name,
                             call.arguments,
