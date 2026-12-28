@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol, Sequence
 
@@ -53,6 +54,7 @@ class Agent:
         max_iterations: int = 20,
         allowed_tools: Optional[Sequence[str]] = None,
         allowed_smart_tools: Optional[Sequence[str]] = None,
+        project_root: Optional[str] = None,
     ) -> None:
         if max_iterations < 1:
             raise ValueError("max_iterations must be at least 1.")
@@ -67,6 +69,10 @@ class Agent:
         self.allowed_smart_tools = (
             frozenset(str(name) for name in allowed_smart_tools)
             if allowed_smart_tools is not None else None
+        )
+        self.project_root = (
+            os.path.realpath(os.path.expanduser(project_root))
+            if project_root else None
         )
 
         self._tools: Optional[List[Dict[str, Any]]] = None
@@ -170,6 +176,7 @@ class Agent:
                                 raise AgentError(
                                     "Smart tool {!r} is not enabled for this agent session.".format(nested_name)
                                 )
+                        self._validate_project_paths(call.name, call.arguments)
                         result = self.client.call_tool(
                             call.name,
                             call.arguments,
@@ -211,6 +218,68 @@ class Agent:
                 self.max_iterations
             )
         )
+
+    def _validate_project_paths(self, tool_name: str, arguments: Dict[str, Any]) -> None:
+        if self.project_root is None:
+            return
+
+        params = arguments
+        nested_name = tool_name
+        if tool_name == "smart":
+            nested_name = str(arguments.get("tool", ""))
+            nested = arguments.get("params")
+            params = nested if isinstance(nested, dict) else {}
+
+        if nested_name not in ("ls", "read", "project_profile", "file_find"):
+            return
+
+        if (
+            nested_name == "file_find"
+            and self.allowed_smart_tools is not None
+            and str(params.get("kind") or "name") == "content"
+        ):
+            raise AgentError(
+                "Content-wide file search is disabled in the default safe mode."
+            )
+
+        raw_path = params.get("path") or params.get("file")
+        if not raw_path and nested_name in ("ls", "project_profile", "file_find"):
+            params["path"] = self.project_root
+            raw_path = self.project_root
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise AgentError(
+                "Tool {!r} requires a project-relative path.".format(nested_name)
+            )
+
+        expanded = os.path.expanduser(raw_path)
+        if not os.path.isabs(expanded):
+            expanded = os.path.join(self.project_root, expanded)
+        resolved = os.path.realpath(expanded)
+
+        try:
+            inside_root = os.path.commonpath(
+                [self.project_root, resolved]
+            ) == self.project_root
+        except ValueError:
+            inside_root = False
+        if not inside_root:
+            raise AgentError(
+                "Path {!r} is outside the configured project root.".format(raw_path)
+            )
+
+        sensitive_names = {
+            ".ssh", ".aws", ".gnupg", ".config", "secrets",
+            "id_rsa", "id_ed25519", "credentials.json", "service-account.json",
+        }
+        for part in os.path.normpath(resolved).split(os.sep):
+            lowered = part.lower()
+            if lowered in sensitive_names or (
+                lowered.startswith(".env")
+                and lowered not in (".env.example", ".env.sample")
+            ):
+                raise AgentError(
+                    "Access to sensitive path {!r} is blocked.".format(raw_path)
+                )
 
     def _filter_tools(self, tools: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if self.allowed_tools is None:
