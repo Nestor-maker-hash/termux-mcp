@@ -368,6 +368,33 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(client.tool_calls), 2)
 
 
+    def test_project_profile_defaults_to_configured_root(self):
+        class SmartClient(FakeMCPClient):
+            def list_tools(self):
+                return [{"name": "smart", "inputSchema": {"type": "object"}}]
+
+        with tempfile.TemporaryDirectory() as root:
+            client = SmartClient()
+            provider = FakeProvider(
+                [
+                    ProviderResponse(
+                        tool_calls=[ToolCall("smart", {"tool": "project_profile"})]
+                    ),
+                    ProviderResponse(content="Profile inspected."),
+                ]
+            )
+            agent = Agent(
+                client,
+                provider,
+                allowed_tools=["smart"],
+                allowed_smart_tools=["project_profile"],
+                project_root=root,
+            )
+            agent.connect()
+
+            self.assertEqual(agent.run("Profile this project."), "Profile inspected.")
+            self.assertEqual(client.tool_calls[0][1]["params"]["path"], root)
+
     def test_project_root_blocks_reads_outside_project(self):
         class ReadClient(FakeMCPClient):
             def list_tools(self):
