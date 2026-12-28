@@ -328,6 +328,8 @@ class Agent:
             raise AgentError(
                 "Commands using home-relative paths are blocked outside the configured project scope."
             )
+        if re.search(r"(?<![A-Za-z0-9_])\.\./", command):
+            raise AgentError("Parent-directory traversal in commands is blocked.")
 
         try:
             tokens = shlex.split(command)
@@ -335,6 +337,11 @@ class Agent:
             raise AgentError("Could not safely parse the requested shell command.") from exc
 
         candidates = []
+        for match in re.finditer(r"""(?<![A-Za-z0-9_])/(?:[^\s"'\x60;&|)]+)""", command):
+            raw_path = match.group(0).rstrip(",]")
+            if raw_path and not raw_path.startswith("//"):
+                candidates.append(raw_path)
+
         for token in tokens:
             candidate = token.split("=", 1)[-1] if "=" in token else token
             if candidate in ("..", "../", "..\\"):
