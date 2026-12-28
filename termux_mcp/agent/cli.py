@@ -30,7 +30,7 @@ by the user and preserve recoverability using the server's safety mechanisms.
 
 
 READ_ONLY_TOOLS = frozenset({
-    "ls", "read", "smart", "tool_search", "out_read", "context_pack",
+    "ls", "read", "smart", "tool_search",
 })
 
 READ_ONLY_SMART_TOOLS = frozenset({
