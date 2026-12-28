@@ -80,7 +80,7 @@ class MCPClient:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
+                text=True, errors="replace",
                 bufsize=1,
             )
         except OSError as exc:
