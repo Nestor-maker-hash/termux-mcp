@@ -28,6 +28,8 @@ class AgentCLITests(unittest.TestCase):
         self.assertNotIn("project_run", READ_ONLY_SMART_TOOLS)
         self.assertIn("file_edit", WRITE_ENABLED_SMART_TOOLS)
         self.assertIn("run_digest", WRITE_ENABLED_TOOLS)
+        self.assertIn("out_read", WRITE_ENABLED_TOOLS)
+        self.assertNotIn("out_read", READ_ONLY_TOOLS)
         self.assertNotIn("delete", WRITE_ENABLED_TOOLS)
         self.assertNotIn("git_commit", WRITE_ENABLED_SMART_TOOLS)
 
