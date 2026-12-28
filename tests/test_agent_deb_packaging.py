@@ -38,14 +38,6 @@ class AgentDebPackagingTests(unittest.TestCase):
         with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as archive:
             launcher = archive.extractfile("./data/data/com.termux/files/usr/bin/tmx")
             self.assertIsNotNone(launcher)
-            content = launcher.read().decode("utf-8")
-            self.assertIn("tmx_main", content)
-
-    def test_deb_contains_tmx_launcher(self):
-        data_tar, _ = BUILD_DEB.make_data_tar()
-        with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as archive:
-            launcher = archive.extractfile("./data/data/com.termux/files/usr/bin/tmx")
-            self.assertIsNotNone(launcher)
             self.assertIn("tmx_main", launcher.read().decode("utf-8"))
 
     def test_deb_contains_native_mcp_launcher(self):
