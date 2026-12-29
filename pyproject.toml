@@ -14,6 +14,11 @@ classifiers = [
 authors = [{name = "Parixit Sutariya"}]
 requires-python = ">=3.8"
 
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+
 [project.scripts]
 termux-mcp = "termux_mcp.__main__:run"
 termux-native-mcp = "termux_mcp.mcp_main:main"
